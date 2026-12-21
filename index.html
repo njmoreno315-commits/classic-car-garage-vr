@@ -51,7 +51,7 @@
 <header class="hud" id="topbar">
   <div>
     <div id="title">CLASSIC CAR <span>GARAGE VR</span></div>
-    <div id="objective">Fix up the Thunder Kustom!</div>
+    <div id="objective">Fix up the Arroyo Custom!</div>
   </div>
   <div id="stats">
     <div class="stat">🪙 <b id="coins">50</b></div>
@@ -78,13 +78,13 @@
 <div id="overlay">
   <div id="card">
     <h1>CLASSIC CAR<br><span>GARAGE VR</span></h1>
-    <p>Your Thunder Kustom is waiting in the Phoenix desert garage. Fix it up, paint it your color, collect 3 more classics, then take it for a drive!</p>
+    <p>Your Arroyo Custom is waiting in the Phoenix desert garage. Fix it up, paint it your color, collect 3 more classics, then take it for a drive!</p>
     <ol>
       <li>Put on your <b>Oculus / Meta Quest</b> headset.</li>
       <li>Open this page's link in the <b>Quest Browser</b>.</li>
       <li>Tap <b>Enter VR</b> below — you're in the garage!</li>
       <li>Point a controller ray at the big garage buttons and pull the <b>trigger</b> to repair, paint, collect and drive. <b>Left thumbstick</b> walks, <b>right thumbstick</b> turns, <b>hold squeeze</b> or press <b>B/Y</b> to recenter. No controllers? Hold your gaze on a button.</li>
-      <li><b>Drive Test</b> puts you in the driver seat of a top-down Thunder Kustom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
+      <li><b>Drive Test</b> puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
     <div class="row">
       <button id="vrBtn">🥽 ENTER VR</button>
@@ -672,7 +672,7 @@ bakeStatic(garage); bakeStatic(desertNear);
 
 /* ---------- car builder (original stylized classics) ----------
    Front of every car faces -Z, rear +Z, ground at y=0.
-   Thunder Kustom follows Joey's reference: deep maroon 1960-style
+   Arroyo Custom follows Joey's reference: deep maroon 1960-style
    period kustom, silver scallops, fins, quad lamps, wide chrome. */
 function std(c,r,m,extra){ var o={color:c,roughness:r,metalness:m||0}; if(extra)for(var k in extra)o[k]=extra[k];
   var mt=new THREE.MeshStandardMaterial(o); mt.envMapIntensity=.7; return mt; }
@@ -1033,80 +1033,54 @@ function makeCar(kind,color,opts){
   var parts={paint:paint,wheels:[],headlights:[lensMat]};
 
   if(kind==="kustom"){
-    /* long, low slab body: long hood, short deck, formal hardtop */
-    var body=bodyFromProfile([[2.78,.48],[2.82,.8],[2.55,.96],[1.2,1.04],[-1.6,1.04],
-      [-2.55,.98],[-2.78,.84],[-2.8,.48],[-2.45,.34],[2.45,.34]],1.7,paint,.1);
-    car.add(body);
-    var rocker=ebox(1.78,.16,4.8,DARK_M,0,.33,.05); car.add(rocker);
+    /* Arroyo Custom: original coachwork, no badges or manufacturer marks.
+       Keep the kustom factory key and serviceable parts for saved gameplay. */
+    car.name="Arroyo Custom";
+    car.add(bodyFromProfile([[2.78,.48],[2.76,.82],[2.3,1.02],[1.05,1.08],
+      [-1.12,1.08],[-2.38,.96],[-2.8,.76],[-2.8,.48],[-2.4,.34],[2.4,.34]],1.7,paint,.1));
+    car.add(ebox(1.78,.16,4.8,DARK_M,0,.33,.05));
     [-1,1].forEach(function(s){
-      /* fender crowns: long front fenders, haunched rears */
-      car.add(capsuleZ(.17,1.85,paint,s*.82,.99,-1.85));
-      car.add(capsuleZ(.18,1.85,paint,s*.82,1.0,1.68));
-      car.add(tube([[s*.9,1.1,-2.62],[s*.92,1.13,-1.85],[s*.9,1.1,-1.05]],.02,CHROME));
-      /* silver scallop sweeping the whole side, chrome-outlined */
+      /* Twin raised fenders and a tapered pearl comet insert. */
+      car.add(capsuleZ(.17,1.65,paint,s*.82,.99,-1.78));
+      car.add(capsuleZ(.18,1.6,paint,s*.82,1.0,1.58));
       car.add(sidePanel([
-        ["M",-2.66,.72],["C",-2.0,1.0,-1.1,1.05,-.25,.99],
-        ["C",.7,.93,1.8,.95,2.7,1.08],["L",2.74,.76],
-        ["C",1.85,.64,.9,.58,.05,.62],["C",-.95,.66,-2.0,.6,-2.64,.58]
+        ["M",-2.48,.83],["C",-1.4,.95,-.8,.88,-.2,.78],
+        ["C",.8,.65,1.8,.75,2.5,1.0],["L",1.92,.66],
+        ["C",.8,.48,-.8,.62,-2.48,.83]
       ],.03,SILVER_M,s,.955));
-      car.add(tube([[s*.985,.74,-2.64],[s*.985,1.02,-1.6],[s*.985,1.0,-.2],[s*.985,.96,1.2],[s*.985,1.1,2.68]],.017,CHROME));
-      car.add(tube([[s*.985,.6,-2.6],[s*.985,.62,-1.2],[s*.985,.64,.1],[s*.985,.6,1.4],[s*.985,.78,2.7]],.014,CHROME));
-      /* lower scallop lobe between the wheels */
-      car.add(sidePanel([
-        ["M",-1.0,.6],["C",-.4,.48,.5,.48,1.08,.58],
-        ["C",.55,.4,-.48,.4,-1.0,.6]
-      ],.03,SILVER_M,s,.955));
-      /* door seams */
-      car.add(tube([[s*.96,1.0,-.58],[s*.97,.72,-.56],[s*.96,.46,-.54]],.011,DARK_M));
-      car.add(tube([[s*.96,1.0,.58],[s*.97,.72,.6],[s*.96,.46,.62]],.011,DARK_M));
-      /* long horizontal tailfin, chrome cap, round taillight in the tip */
-      car.add(finPanel([
-        ["M",.85,.97],["C",1.75,1.1,2.42,1.22,2.82,1.27],["L",2.84,1.0],
-        ["C",2.2,.96,1.45,.94,.85,.97]
-      ],.1,paint,s,.8));
-      car.add(tube([[s*.8,1.04,.9],[s*.8,1.18,1.95],[s*.8,1.29,2.8]],.032,CHROME));
-      var tail=ellipsoid(.07,.09,.07,TAIL_M,s*.8,1.1,2.84); car.add(tail);
-      var tailRing=mesh(new THREE.TorusGeometry(.075,.018,8,20),CHROME,s*.8,1.1,2.86); car.add(tailRing);
-      /* fender skirt over rear wheel, chrome edge */
-      car.add(sidePanel([
-        ["M",1.05,.85],["L",2.12,.85],["Q",2.18,.5,2.04,.37],
-        ["L",1.15,.37],["Q",1.01,.52,1.05,.85]
-      ],.035,paint,s,.95));
-      car.add(tube([[s*.985,.39,1.17],[s*.985,.36,1.6],[s*.985,.39,2.02]],.02,CHROME));
-      archTrim(car,s,-1.78,.5);
-      car.add(capsuleZ(.035,3.4,CHROME,s*.9,.37,.05));
+      car.add(tube([[s*.99,.83,-2.48],[s*.99,.87,-1.3],[s*.99,.77,-.2],
+        [s*.99,.72,1.1],[s*.99,1.0,2.5]],.018,CHROME));
+      /* Compact swept fins, with paired vertical jewel tail lamps. */
+      car.add(finPanel([["M",1.32,1.01],["Q",2.12,1.15,2.7,1.18],
+        ["L",2.64,.92],["L",1.32,1.01]],.09,paint,s,.8));
+      car.add(tube([[s*.8,1.03,1.32],[s*.8,1.13,2.05],[s*.8,1.2,2.68]],.024,CHROME));
+      [-.075,.075].forEach(function(dx){
+        car.add(ebox(.055,.22,.055,TAIL_M,s*.78+dx,.8,2.79));
+      });
+      archTrim(car,s,-1.78,.5); archTrim(car,s,1.58,.5);
+      car.add(tube([[s*.97,1.03,-.58],[s*.98,.7,-.56],[s*.97,.46,-.54],
+        [s*.97,.46,.62],[s*.98,.72,.6],[s*.97,1.03,.58]],.011,DARK_M));
+      car.add(capsuleZ(.025,3.5,CHROME,s*.94,.37,.05));
       mirror(car,s,.84,1.0,-1.3);
-      var handle=ebox(.04,.045,.3,CHROME,s*.96,.93,.42); car.add(handle);
-      var keyhole=ellipsoid(.02,.028,.028,CHROME,s*.965,.87,.55); car.add(keyhole);
-      /* lower door gap + rocker chrome spear */
-      car.add(tube([[s*.965,.47,-.54],[s*.97,.45,0],[s*.965,.47,.62]],.01,DARK_M));
-      /* mudflap behind the skirted rear wheel */
-      var flap=ebox(.05,.34,.3,BLACK_M,s*.86,.24,2.18); flap.rotation.x=.1; car.add(flap);
+      car.add(ebox(.04,.045,.26,CHROME,s*.98,.94,.4));
     });
-    /* long hood, center ridge, scoop */
-    var hood=ellipsoid(.62,.13,1.18,paint,0,1.05,-1.95); car.add(hood);
-    car.add(capsuleZ(.05,1.9,paint,0,1.13,-1.95));
-    var scoop=ebox(.46,.14,.72,paint,0,1.16,-1.85); car.add(scoop);
-    var scoopMouth=ebox(.36,.09,.05,BLACK_M,0,1.15,-2.22); car.add(scoopMouth);
-    car.add(capsuleZ(.026,1.7,CHROME,0,1.19,-1.95));
+    /* Smooth split hood, deliberately badge-free. */
+    car.add(ellipsoid(.62,.1,1.0,paint,0,1.05,-1.82));
     [-1,1].forEach(function(s){
-      car.add(tube([[s*.56,1.1,-2.62],[s*.58,1.12,-1.9],[s*.56,1.1,-1.15]],.01,DARK_M));
+      car.add(tube([[s*.26,1.11,-2.6],[s*.33,1.15,-1.9],[s*.29,1.12,-1.12]],.014,CHROME));
     });
-    var ornament=ellipsoid(.03,.05,.16,CHROME,0,1.16,-2.62); car.add(ornament);
-    /* wide oval chrome grille + quad lamps in chrome pods */
+    /* Split rectangular grille and vertically stacked round lamps give
+       the front a distinct face without copying a production badge. */
     [-1,1].forEach(function(s){
-      car.add(ellipsoid(.36,.21,.2,CHROME,s*.7,.87,-2.66));
+      car.add(ebox(.58,.28,.075,CHROME,s*.32,.67,-2.83));
+      car.add(ebox(.49,.19,.08,GRILLE_M,s*.32,.67,-2.88));
+      for(var bar=0;bar<3;bar++){
+        car.add(ebox(.47,.014,.025,CHROME,s*.32,.61+bar*.06,-2.93));
+      }
+      [.71,.99].forEach(function(y){
+        var lamp=headlight(.115,lensMat); lamp.position.set(s*.76,y,-2.77); car.add(lamp);
+      });
     });
-    var grilleFace=mesh(new THREE.CircleGeometry(.72,36),GRILLE_M,0,.63,-2.84);
-    grilleFace.scale.set(1,.34,1); grilleFace.rotation.y=Math.PI; car.add(grilleFace);
-    var grilleFrame=mesh(new THREE.TorusGeometry(.72,.065,10,40),CHROME,0,.63,-2.85);
-    grilleFrame.scale.set(1,.34,1); car.add(grilleFrame);
-    car.add(capsuleX(.034,1.32,CHROME,0,.63,-2.9));
-    quadLights(car,lensMat,.56,.87,-2.78,.28);
-    /* vertical grille teeth standing proud of the eggcrate for real depth */
-    for(var gt=-4;gt<=4;gt++){ var gx=gt*.15;
-      var gh=.62*Math.sqrt(Math.max(.12,1-(gx/.72)*(gx/.72)));
-      car.add(ebox(.038,gh,.045,CHROME,gx,.63,-2.9)); }
     wipers(car,1.16,-1.0,.72);
     /* low formal hardtop: glass, maroon roof, wide C-pillars, full cockpit */
     var cock=cockpit(car,paint,opts.topDown);
@@ -1328,7 +1302,7 @@ function makeCar(kind,color,opts){
   return car;
 }
 
-/* starter car: Thunder Kustom, starts rough */
+/* starter car: Arroyo Custom, starts rough */
 var starter=makeCar("kustom",PAINTS[0]);
 starter.position.set(0,.4,-1.6); starter.rotation.y=2.25; scene.add(starter);
 var sp=starter.userData.parts;
@@ -1357,7 +1331,7 @@ var smoke=[];
 var smokeMat=new THREE.SpriteMaterial({color:0x9aa0a8,transparent:true,opacity:.5,depthWrite:false});
 for(var sm=0;sm<10;sm++){ var puff=new THREE.Sprite(smokeMat.clone()); puff.scale.set(.4,.4,1);
   puff.userData.t=Math.random(); starter.add(puff); smoke.push(puff); }
-var starterLabel=textSprite("⚡ THUNDER KUSTOM ⚡\nYour starter car!",{fs:56,scale:.0034});
+var starterLabel=textSprite("⚡ ARROYO CUSTOM ⚡\nYour starter car!",{fs:56,scale:.0034});
 starterLabel.position.set(0,3.1,-1.6); scene.add(starterLabel);
 
 /* collectible classics */
@@ -1528,7 +1502,7 @@ function objective(){
   if(state.mode==="drive") return "Grab coins 🪙 Dodge cones! "+Math.ceil(state.driveTime)+"s";
   if(state.repairs<5) return "Repair "+(state.repairs+1)+"/5: "+REPAIRS[state.repairs].icon+" "+REPAIRS[state.repairs].label;
   var locked=collectibles.filter(function(e){return !e.owned;});
-  if(locked.length) return "Thunder Kustom restored! Collect the "+locked[0].name+" (🪙"+locked[0].cost+") or drive!";
+  if(locked.length) return "Arroyo Custom restored! Collect the "+locked[0].name+" (🪙"+locked[0].cost+") or drive!";
   return "🏆 Full collection! You restored them all — drive anytime!";
 }
 function refreshHUD(){
@@ -1547,7 +1521,7 @@ function addXP(n){ state.xp+=n; var lv=1+Math.floor(state.xp/100);
   if(lv>state.level){ state.level=lv; toast("⭐ LEVEL UP! Level "+lv); jingle(); } }
 function doRepair(){
   if(state.mode!=="garage")return;
-  var r=REPAIRS[state.repairs]; if(!r){ toast("✅ Thunder Kustom is fully restored!"); beep(784,.2,"triangle"); return; }
+  var r=REPAIRS[state.repairs]; if(!r){ toast("✅ Arroyo Custom is fully restored!"); beep(784,.2,"triangle"); return; }
   state.repairs++; state.coins+=30; addXP(40);
   if(r.id==="wash"){ rust.visible=false; }
   if(r.id==="tires"){ sp.wheels[1].scale.y=1; sp.wheels[1].position.y=sp.wheelR; }
@@ -2073,7 +2047,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
   ["pointerup","pointerleave","pointercancel"].forEach(function(ev){ b.addEventListener(ev,function(){ if(state.steer===pair[1])state.steer=0; }); });
 });
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
-  toast("🔧 Tap REPAIR to fix the Thunder Kustom!"); });
+  toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
 /* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v6) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
@@ -2397,3 +2371,4 @@ setTimeout(init,10);
 </script>
 </body>
 </html>
+
