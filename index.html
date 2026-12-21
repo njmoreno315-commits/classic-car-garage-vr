@@ -72,7 +72,7 @@
     <button id="steerR" class="secondary hidden">Steer ▶</button>
     <button id="vrBtn2">🥽 Enter VR</button>
   </div>
-  <div id="hint">On Oculus: point a controller ray at a big button and pull the trigger (or press A/X). Left thumbstick walks, right thumbstick turns, squeeze recenters. No controllers? Look at a button and hold your gaze on the ring. Drive Test seats you behind the wheel — thumbstick steers. On phone: drag to look around, tap the cars and buttons.</div>
+  <div id="hint">On Oculus: point a controller ray at a big button and pull the trigger (or press A/X). Left thumbstick walks, right thumbstick turns, hold squeeze (or press B/Y) to recenter. No controllers? Hold your gaze on a button. Drive Test: squeeze to grab the steering wheel (or use a thumbstick), right trigger = gas, left trigger = brake, B/Y = exit. Keyboard: A/D steer, W/S gas/brake. On phone: drag to look around, tap the cars and buttons.</div>
 </footer>
 
 <div id="overlay">
@@ -83,13 +83,14 @@
       <li>Put on your <b>Oculus / Meta Quest</b> headset.</li>
       <li>Open this page's link in the <b>Quest Browser</b>.</li>
       <li>Tap <b>Enter VR</b> below — you're in the garage!</li>
-      <li>Point a controller ray at the big garage buttons and pull the <b>trigger</b> to repair, paint, collect and drive. <b>Left thumbstick</b> walks, <b>right thumbstick</b> turns, <b>squeeze</b> recenters. No controllers? Hold your gaze on a button. Drive Test seats you behind the wheel — thumbstick steers, engine rumbles!</li>
+      <li>Point a controller ray at the big garage buttons and pull the <b>trigger</b> to repair, paint, collect and drive. <b>Left thumbstick</b> walks, <b>right thumbstick</b> turns, <b>hold squeeze</b> or press <b>B/Y</b> to recenter. No controllers? Hold your gaze on a button.</li>
+      <li><b>Drive Test</b> puts you in the driver seat of a top-down Thunder Kustom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
     <div class="row">
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR FIX v5</p>
+    <p id="xrDebug">VR BEST v6</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -157,7 +158,7 @@ function startEngine(){
     engine={ac:ac,o1:o1,o2:o2,o3:o3,lfo:lfo,gain:gain,filter:filter,windGain:windGain,mute:mute,nodes:[o1,o2,o3,lfo,wind]};
   }catch(e){ engine=null; }
 }
-function updateEngine(ratio,steerAngle){
+function updateEngine(ratio,steerAngle,windRatio){
   if(!engine)return; var ac=engine.ac,t=ac.currentTime;
   var f=54+ratio*82+Math.abs(steerAngle)*5;
   engine.o1.frequency.setTargetAtTime(f,t,.09);
@@ -166,7 +167,8 @@ function updateEngine(ratio,steerAngle){
   engine.lfo.frequency.setTargetAtTime(13+ratio*22,t,.1);
   engine.filter.frequency.setTargetAtTime(380+ratio*1050,t,.1);
   engine.gain.gain.setTargetAtTime(.12+ratio*.07,t,.12);
-  engine.windGain.gain.setTargetAtTime(ratio*ratio*.055,t,.15);
+  var w=(windRatio==null)?ratio:windRatio;
+  engine.windGain.gain.setTargetAtTime(w*w*.07,t,.15);
 }
 function stopEngine(){
   if(!engine)return; var e=engine; engine=null;
@@ -200,6 +202,9 @@ renderer.xr.enabled=true;
    after probing which space the granted session actually supports. */
 try{ renderer.xr.setReferenceSpaceType("local"); }catch(e){}
 try{ renderer.xr.setFramebufferScaleFactor(1.0); }catch(e){}
+/* v6: fixed foveated rendering — Quest shades the lens edges at lower
+   resolution, a large GPU saving with no visible cost in the sweet spot. */
+try{ renderer.xr.setFoveation(1); }catch(e){}
 $("scene").appendChild(renderer.domElement);
 
 var scene=new THREE.Scene();
@@ -273,6 +278,54 @@ function textSprite(text,opts){
   var scale=opts.scale||.0038; sp.scale.set(cv.width*scale,cv.height*scale,1);
   sp.userData.redraw=function(newText){ var n=textSprite(newText,opts); var old=sp.material.map; sp.material.map=n.material.map; sp.scale.copy(n.scale); sp.material.needsUpdate=true; if(old&&old!==sp.material.map)old.dispose(); };
   return sp;
+}
+
+/* ---------- v6 static batching (Quest draw-call budget) ----------
+   Every car, wheel and garage prop was hundreds of separate meshes
+   (~1050 draw calls per eye). bakeStatic merges every static mesh under
+   a root into ONE mesh per material, keeping materials shared so paint,
+   headlight and hover changes still apply. Children flagged
+   userData.noBake (wheels, steering wheel, bumpers…) are left alone and
+   baked separately so they can still move or hide. */
+function bakeStatic(root){
+  var BGU=THREE.BufferGeometryUtils;
+  if(!BGU||!BGU.mergeGeometries)return root;
+  try{
+    root.updateMatrixWorld(true);
+    var inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+    var buckets={},order=[],victims=[];
+    (function walk(o){
+      for(var i=0;i<o.children.length;i++){ var c=o.children[i];
+        if(c.userData.noBake||c.visible===false)continue;
+        if(c.isMesh&&!c.isInstancedMesh&&!c.isSkinnedMesh&&c.children.length===0&&
+           !Array.isArray(c.material)&&c.material.visible!==false&&!c.userData.action){
+          var g=c.geometry;
+          if(!g.attributes.position||!g.attributes.normal||!g.attributes.uv)continue;
+          var m=new THREE.Matrix4().multiplyMatrices(inv,c.matrixWorld);
+          if(m.determinant()<=0)continue;
+          var key=c.material.uuid+"|"+c.renderOrder+"|"+(g.index?"i":"n");
+          if(!buckets[key]){ buckets[key]={mat:c.material,ro:c.renderOrder,list:[],src:[]}; order.push(key); }
+          var cg=new THREE.BufferGeometry();
+          cg.setAttribute("position",g.attributes.position.clone());
+          cg.setAttribute("normal",g.attributes.normal.clone());
+          cg.setAttribute("uv",g.attributes.uv.clone());
+          if(g.index)cg.setIndex(g.index.clone());
+          cg.applyMatrix4(m);
+          buckets[key].list.push(cg); buckets[key].src.push(c);
+        } else if(!c.isMesh&&!c.isSprite&&!c.isLight){ walk(c); }
+      }
+    })(root);
+    order.forEach(function(key){ var b=buckets[key];
+      if(b.list.length<2)return;
+      var merged=BGU.mergeGeometries(b.list,false);
+      if(!merged)return;
+      var mm=new THREE.Mesh(merged,b.mat); mm.renderOrder=b.ro;
+      mm.castShadow=false; mm.receiveShadow=true; root.add(mm);
+      b.src.forEach(function(c){ victims.push(c); });
+    });
+    victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
+  }catch(err){ if(window.console)console.warn("[VR BEST v6] bake skipped",err); }
+  return root;
 }
 
 /* ---------- procedural surface textures (canvas, no downloads) ---------- */
@@ -449,7 +502,9 @@ var rockCapMat=new THREE.MeshLambertMaterial({color:0xc28255});
   cap.castShadow=false; scene.add(cap);
 });
 var cactusMat=new THREE.MeshLambertMaterial({map:cactusTex});
-function cactus(x,z,s){
+var desertNear=new THREE.Group(); scene.add(desertNear); /* hidden while driving */
+var skyProps=new THREE.Group(); scene.add(skyProps);
+function cactus(x,z,s,parent){
   var g=new THREE.Group();
   var trunk=cylM(.22*s,.27*s,2.4*s,cactusMat,10); trunk.position.y=1.2*s; g.add(trunk);
   var crown=new THREE.Mesh(new THREE.SphereGeometry(.22*s,10,7),cactusMat);
@@ -460,20 +515,23 @@ function cactus(x,z,s){
     tip.position.set(a[0]*.45*s,(a[1]+.4)*s,0); tip.castShadow=true; g.add(tip);
     var elbow=cylM(.13*s,.13*s,.5*s,cactusMat,8); elbow.rotation.z=Math.PI/2; elbow.position.set(a[0]*.28*s,(a[1]-.38)*s,0); g.add(elbow);
   });
-  g.position.set(x,0,z); g.rotation.y=Math.random()*3; scene.add(g); return g;
+  g.position.set(x,0,z); g.rotation.y=Math.random()*3; (parent||scene).add(g); return g;
 }
-[[-11,3,1.2],[11.5,2,1],[-14,-6,1.5],[15,-8,1.3],[-9,10,.9],[13,11,1.1],[-20,6,1.6],[22,-2,1.4]].forEach(function(c){cactus(c[0],c[1],c[2]);});
+[[-11,3,1.2],[11.5,2,1],[-14,-6,1.5],[15,-8,1.3],[-9,10,.9],[13,11,1.1],[-20,6,1.6],[22,-2,1.4]].forEach(function(c){cactus(c[0],c[1],c[2],desertNear);});
 // rocks + scrub
 for(var i=0;i<26;i++){ var a=Math.random()*Math.PI*2,d=16+Math.random()*55;
+  if(Math.abs(Math.cos(a)*d)<10&&Math.sin(a)*d-14>-10&&Math.sin(a)*d-14<11){ i--; continue; } /* never inside the garage */
   var rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.3+Math.random()*.7,0),mat(0xa97a5c,.95));
-  rock.position.set(Math.cos(a)*d,.25,Math.sin(a)*d-14); rock.rotation.set(Math.random()*3,Math.random()*3,0); rock.castShadow=true; scene.add(rock); }
+  rock.position.set(Math.cos(a)*d,.25,Math.sin(a)*d-14); rock.rotation.set(Math.random()*3,Math.random()*3,0); rock.castShadow=true; desertNear.add(rock); }
 // sun disc + clouds
 var sunDisc=new THREE.Mesh(new THREE.CircleGeometry(7,32),new THREE.MeshBasicMaterial({color:0xfff2b0,fog:false}));
 sunDisc.position.set(55,42,-130); scene.add(sunDisc);
+var cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.92});
 for(var ci=0;ci<7;ci++){ var cloud=new THREE.Group();
-  for(var cj=0;cj<4;cj++){ var puff=new THREE.Mesh(new THREE.SphereGeometry(2.2+Math.random()*2,9,7),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.92}));
+  for(var cj=0;cj<4;cj++){ var puff=new THREE.Mesh(new THREE.SphereGeometry(2.2+Math.random()*2,9,7),cloudMat);
     puff.position.set(cj*2.6-4,Math.random()*.8,0); puff.scale.y=.55; cloud.add(puff); }
-  cloud.position.set(-70+ci*22,26+Math.random()*9,-95-Math.random()*30); scene.add(cloud); }
+  cloud.position.set(-70+ci*22,26+Math.random()*9,-95-Math.random()*30); skyProps.add(cloud); }
+bakeStatic(skyProps);
 
 /* ---------- garage building ---------- */
 var garage=new THREE.Group(); scene.add(garage);
@@ -531,6 +589,77 @@ var posterFrame=box(1.47,1.92,.05,0x2b2f3a,.6); posterFrame.position.set(.4,3.55
   garage.add(clock); })();
 [-3.4,3.4].forEach(function(x){ var line=box(.14,.012,9.5,0xf6c945,.8);
   line.position.set(x,.195,-2.2); line.castShadow=false; garage.add(line); });
+/* ---- v6 garage detail: working-shop props, all logo-free ---- */
+(function(){
+  var red=0xc22e3e, steel=0x8d97a3, dark=0x2b2f3a;
+  /* two-post lift framing the Skyline Sedan bay, aligned to the car */
+  var lift=new THREE.Group(); lift.position.set(-6.1,0,-4.6); lift.rotation.y=.85; garage.add(lift);
+  [-1,1].forEach(function(s){
+    var post=box(.26,3.4,.26,red,.6); post.position.set(s*1.5,1.88,0); lift.add(post);
+    var foot=box(.6,.06,.6,dark,.7); foot.position.set(s*1.5,.21,0); lift.add(foot);
+    var carriage=box(.32,.36,.34,steel,.4,1); carriage.position.set(s*1.5,.5,0); lift.add(carriage);
+    [-1,1].forEach(function(z){ var arm=box(.9,.06,.12,steel,.4,1);
+      arm.position.set(s*1.05,.36,z*.4); arm.rotation.y=s*z*.45; lift.add(arm);
+      var pad=cyl(.08,.08,.05,0x101114,12,.9); pad.position.set(s*.66,.41,z*.62); lift.add(pad); });
+    var cable=cyl(.012,.012,3.2,0x101114,6,.8); cable.position.set(s*1.5,1.9,.16); lift.add(cable);
+  });
+  var top=box(3.26,.18,.22,red,.6); top.position.set(0,3.62,0); lift.add(top);
+  var unit=box(.22,.5,.2,dark,.5); unit.position.set(-1.5,1.3,-.24); lift.add(unit);
+  /* pegboard with hand tools over the workbench */
+  var pegTex=canvasTex(256,128,function(ctx,w,h){ ctx.fillStyle="#b88a5a"; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle="#5a3c22"; for(var y=6;y<h;y+=10)for(var x=6;x<w;x+=10){ ctx.beginPath(); ctx.arc(x,y,1.6,0,7); ctx.fill(); } });
+  var peg=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.3),new THREE.MeshLambertMaterial({map:pegTex}));
+  peg.position.set(4.8,2.05,-8.41); garage.add(peg);
+  for(var w=0;w<7;w++){ var wr=box(.045,.28+w*.035,.02,0xd7dde6,.3,1);
+    wr.position.set(3.55+w*.17,2.15,-8.38); garage.add(wr); }
+  [[5.3,-0.25],[5.7,0.3],[6.1,-0.1]].forEach(function(t){
+    var handle=box(.06,.3,.04,red,.6); handle.position.set(t[0],2.0,-8.37); handle.rotation.z=t[1]; garage.add(handle);
+    var head=box(.18,.06,.05,steel,.4,1); head.position.set(t[0]-Math.sin(t[1])*.17,2.17,-8.37); head.rotation.z=t[1]; garage.add(head); });
+  var vise=box(.22,.16,.2,0x2e5e8c,.5); vise.position.set(3.4,1.21,-7.75); garage.add(vise);
+  /* oil drums by the right wall */
+  [[7.55,-1.5,0x2e5e8c],[7.55,-.82,red],[6.95,-1.2,0x3a7d4f]].forEach(function(d){
+    var drum=cyl(.29,.29,.88,d[2],16,.6); drum.position.set(d[0],.62,d[1]); garage.add(drum);
+    [.3,.62,.94].forEach(function(y){ var rib=new THREE.Mesh(new THREE.TorusGeometry(.292,.014,5,18),mat(d[2],.6));
+      rib.rotation.x=Math.PI/2; rib.position.set(d[0],y+.02,d[1]); garage.add(rib); });
+    var lid=cyl(.27,.27,.012,0x9aa2ab,16,.5,1); lid.position.set(d[0],1.07,d[1]); garage.add(lid); });
+  /* fire extinguisher + bracket on the left wall */
+  var ext=cyl(.09,.09,.5,0xd0202e,12,.4); ext.position.set(-7.95,1.0,1.6); garage.add(ext);
+  var nozzle=cyl(.03,.04,.1,0x101114,8,.6); nozzle.position.set(-7.95,1.3,1.6); garage.add(nozzle);
+  var bracket=box(.04,.36,.16,dark,.6); bracket.position.set(-8.09,1.02,1.6); garage.add(bracket);
+  /* air compressor in the back-left corner */
+  var tank=cyl(.26,.26,1.1,red,16,.5); tank.rotation.z=Math.PI/2; tank.position.set(-6.8,.48,-7.85); garage.add(tank);
+  var motor=box(.34,.3,.3,dark,.6); motor.position.set(-6.8,.88,-7.85); garage.add(motor);
+  var hose=new THREE.Mesh(new THREE.TorusGeometry(.2,.02,6,20),mat(0xffc53d,.6));
+  hose.position.set(-8.05,1.4,-7.2); hose.rotation.y=Math.PI/2; garage.add(hose);
+  /* mechanic's creeper on the floor */
+  var creeper=box(.5,.05,1.05,0x7a1626,.6); creeper.position.set(-2.9,.27,2.4); creeper.rotation.y=.4; garage.add(creeper);
+  [[-.2,-.42],[.2,-.42],[-.2,.42],[.2,.42]].forEach(function(c){
+    var cw=cyl(.04,.04,.04,0x101114,8,.8); cw.rotation.z=Math.PI/2;
+    cw.position.set(-2.9+c[0]*Math.cos(.4)+c[1]*Math.sin(.4),.21,2.4-c[0]*Math.sin(.4)+c[1]*Math.cos(.4)); garage.add(cw); });
+  /* oil stains on the slab (one shared decal material) */
+  var stainTex=canvasTex(128,128,function(ctx,w,h){ ctx.clearRect(0,0,w,h);
+    for(var k=0;k<5;k++){ var x=40+Math.random()*48,y=40+Math.random()*48,r=18+Math.random()*30;
+      var g=ctx.createRadialGradient(x,y,2,x,y,r); g.addColorStop(0,"rgba(24,20,18,.5)"); g.addColorStop(1,"rgba(24,20,18,0)");
+      ctx.fillStyle=g; ctx.fillRect(0,0,w,h); } });
+  var stainMat=new THREE.MeshBasicMaterial({map:stainTex,transparent:true,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  [[-5.6,-3.2,2.2],[5.4,-3.6,1.8],[-1.8,2.6,1.3],[2.4,-6.6,1.6]].forEach(function(s){
+    var st=new THREE.Mesh(new THREE.PlaneGeometry(s[2],s[2]),stainMat);
+    st.rotation.x=-Math.PI/2; st.rotation.z=Math.random()*3; st.position.set(s[0],.183,s[1]); garage.add(st); });
+  /* vintage roadside gas pump out front (plain, no brand) */
+  var pump=new THREE.Group(); pump.position.set(-6.9,0,5.7); pump.rotation.y=.5; garage.add(pump);
+  var pBody=box(.62,1.55,.46,red,.5); pBody.position.y=.78; pump.add(pBody);
+  var pFace=box(.44,.5,.02,0xf3e6c8,.6); pFace.position.set(0,1.12,.24); pump.add(pFace);
+  var pBase=box(.74,.12,.56,dark,.7); pBase.position.y=.06; pump.add(pBase);
+  var globe=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),
+    new THREE.MeshLambertMaterial({color:0xfff3cf,emissive:0xffc46a,emissiveIntensity:.8}));
+  globe.position.y=1.8; globe.scale.y=.85; pump.add(globe);
+  var gRing=new THREE.Mesh(new THREE.TorusGeometry(.2,.03,6,20),mat(red,.5)); gRing.position.y=1.8; pump.add(gRing);
+  var pHose=tubeGeoMesh([[.3,1.1,.1],[.45,.7,.2],[.42,.25,.25],[.32,.9,.25]],.025,0x101114); pump.add(pHose);
+  var pTxt=textSprite("GAS",{fs:60,bg:null,fg:"#b01e2e",scale:.0026}); pTxt.position.set(0,1.18,.27); pump.add(pTxt);
+})();
+function tubeGeoMesh(points,r,c){ var curve=new THREE.CatmullRomCurve3(points.map(function(p){ return new THREE.Vector3(p[0],p[1],p[2]); }));
+  return new THREE.Mesh(new THREE.TubeGeometry(curve,14,r,6,false),mat(c,.8)); }
 /* the building itself never blocks the sun: cars still cast real shadows */
 garage.traverse(function(o){ if(o.isMesh)o.castShadow=false; });
 // checkered platform under starter car
@@ -539,6 +668,7 @@ garage.traverse(function(o){ if(o.isMesh)o.castShadow=false; });
   var tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
   var plat=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.8,.22,36),new THREE.MeshLambertMaterial({map:tex}));
   plat.position.set(0,.28,-1.6); plat.receiveShadow=true; plat.castShadow=true; garage.add(plat); })();
+bakeStatic(garage); bakeStatic(desertNear);
 
 /* ---------- car builder (original stylized classics) ----------
    Front of every car faces -Z, rear +Z, ground at y=0.
@@ -677,6 +807,7 @@ function wheel(r,w,style,side){
   var valve=mesh(new THREE.CylinderGeometry(.013,.013,.07,8),BLACK_M,
     s*(w/2+.03),r*.5,r*.28);
   valve.rotation.z=Math.PI/2.6; g.add(valve);
+  g.userData.noBake=true; bakeStatic(g); /* wheels spin: baked as their own unit */
   return g;
 }
 function headlight(r,lensMat){
@@ -718,6 +849,7 @@ function bumper(z,flip){
     0,.42,z+(flip?.105:-.105));
   if(!flip)plate.rotation.y=Math.PI;
   plate.castShadow=false; g.add(plate);
+  g.userData.noBake=true; bakeStatic(g); /* bumpers hide until repaired */
   return g;
 }
 function archTrim(car,side,z,r){
@@ -741,9 +873,11 @@ function mirror(car,side,x,y,z){
 function wipers(car,y,z,spread){
   [-1,1].forEach(function(s){
     var pivot=ellipsoid(.035,.035,.035,CHROME,s*spread*.55,y,z); car.add(pivot);
-    car.add(tube([[s*spread*.55,y,z],[s*spread*.2,y+.17,z+.1]],.013,CHROME_SOFT));
-    var blade=ebox(.42,.022,.045,BLACK_M,s*spread*.12,y+.2,z+.12);
-    blade.rotation.z=s*.5; blade.rotation.x=-.35; car.add(blade);
+    /* v6: parked flat along the cowl like real wipers (they used to stand
+       up and cross in front of the driver's eyes) */
+    car.add(tube([[s*spread*.55,y,z],[s*spread*.08,y+.035,z+.06]],.013,CHROME_SOFT));
+    var blade=ebox(.46,.022,.045,BLACK_M,s*spread*.3,y+.05,z+.08);
+    blade.rotation.z=s*.06; car.add(blade);
   });
 }
 function interior(car,seatMat,dashZ,seatZ,width){
@@ -783,18 +917,20 @@ function gauge(r,label,max,step,x,y,z){
 }
 /* Period cockpit: two-tone dash, round gauges, thin-rim wheel, bench seat,
    door panels, windshield frame, mirrors. Driver eye ~(-.38,1.31,.3). */
-function cockpit(car,paint){
+function cockpit(car,paint,topDown){
   var vinyl=new THREE.MeshLambertMaterial({color:0x671423,emissive:0x1c050a});
   var vinylDark=new THREE.MeshLambertMaterial({color:0x430c17,emissive:0x120308});
   var creamVinyl=new THREE.MeshLambertMaterial({color:0xf0dfba});
   var carpet=new THREE.MeshLambertMaterial({map:carpetTex});
   /* interior tub over the body shell: carpet, tunnel, pedals, shifter */
-  car.add(ebox(1.58,.05,1.95,carpet,0,1.045,0));
-  car.add(ebox(.38,.16,1.5,vinylDark,0,1.1,.05));
+  /* v6: floor sits above the body shell's bevel (top ~1.14) — it used to
+     be buried, so the driver looked down at bare paint */
+  car.add(ebox(1.58,.05,1.95,carpet,0,1.15,0));
+  car.add(ebox(.38,.12,1.5,vinylDark,0,1.2,.05));
   [-.52,-.3].forEach(function(x){ var pedal=ebox(.11,.2,.03,DARK_M,x,.98,-.55);
     pedal.rotation.x=-.6; car.add(pedal); });
-  car.add(tube([[0,1.14,-.15],[.02,1.34,-.28]],.02,CHROME));
-  car.add(ellipsoid(.045,.045,.045,creamVinyl,.02,1.36,-.29));
+  car.add(tube([[0,1.2,-.15],[.02,1.29,-.24]],.02,CHROME));
+  car.add(ellipsoid(.04,.04,.04,creamVinyl,.02,1.31,-.25));
   /* bench seat, pleated, two-tone */
   car.add(ebox(1.36,.16,.6,vinyl,0,1.1,.52));
   car.add(ebox(1.2,.06,.48,vinyl,0,1.2,.52));
@@ -814,6 +950,8 @@ function cockpit(car,paint){
   });
   /* dashboard: painted top, vinyl face, chrome strip */
   car.add(ebox(1.58,.36,.38,vinylDark,0,1.02,-.88));
+  /* lower dash / knee panel: closes the footwell like a real cockpit */
+  var knee=ebox(1.5,.2,.24,vinylDark,0,1.08,-.58); knee.rotation.x=-.35; car.add(knee);
   car.add(ellipsoid(.78,.045,.19,paint,0,1.16,-.92));
   car.add(capsuleX(.028,1.5,CHROME,0,1.1,-.68));
   car.add(capsuleX(.02,1.5,CHROME,0,.9,-.68));
@@ -824,7 +962,7 @@ function cockpit(car,paint){
   var needle=new THREE.Group(); needle.position.set(-.38,1.13,-.625);
   var needleArm=ebox(.014,.092,.006,std(0xc22e3e,.5,0),0,.04,0); needle.add(needleArm);
   needle.add(ellipsoid(.02,.02,.012,CHROME,0,0,.004));
-  needle.rotation.z=2.25; car.add(needle);
+  needle.rotation.z=2.25; needle.userData.noBake=true; car.add(needle);
   [-.58,-.48,-.28,-.18].forEach(function(x){
     var lamp=ellipsoid(.018,.018,.01,std(0xffc53d,.4,0,{emissive:0xcc8a00,emissiveIntensity:.7}),x,.99,-.66);
     car.add(lamp); });
@@ -836,13 +974,15 @@ function cockpit(car,paint){
   car.add(ebox(.42,.24,.04,vinyl,.6,1.09,-.69));
   car.add(ellipsoid(.025,.025,.025,CHROME,.6,1.09,-.66));
   /* thin-rim steering wheel on a chrome column */
-  car.add(tube([[-.38,1.06,-.84],[-.38,1.16,-.5]],.03,CHROME_SOFT));
-  var wheelGroup=new THREE.Group(); wheelGroup.position.set(-.38,1.18,-.46);
-  wheelGroup.rotation.x=-.42; car.add(wheelGroup);
+  car.add(tube([[-.38,1.04,-.84],[-.38,1.11,-.42]],.03,CHROME_SOFT));
+  /* v6: wheel sits lower and ~65 cm from the driver's eye, so a seated
+     kid can actually reach it in VR and see the road over the rim */
+  var wheelGroup=new THREE.Group(); wheelGroup.position.set(-.38,1.13,-.36);
+  wheelGroup.rotation.x=-.42; wheelGroup.userData.noBake=true; car.add(wheelGroup);
   var spinner=new THREE.Group(); wheelGroup.add(spinner);
   spinner.add(mesh(new THREE.TorusGeometry(.205,.019,10,40),creamVinyl));
   var horn=mesh(new THREE.TorusGeometry(.13,.01,8,36),CHROME,0,0,.022); spinner.add(horn);
-  [Math.PI/2,Math.PI/2+2.1,Math.PI/2-2.1].forEach(function(a){
+  [-Math.PI/2,-Math.PI/2+2.1,-Math.PI/2-2.1].forEach(function(a){
     var spoke=ebox(.03,.2,.016,CHROME,Math.cos(a)*.095,Math.sin(a)*.095,.01);
     spoke.rotation.z=a-Math.PI/2; spinner.add(spoke); });
   spinner.add(ellipsoid(.04,.04,.032,CHROME,0,0,.02));
@@ -850,17 +990,20 @@ function cockpit(car,paint){
   [-1,1].forEach(function(s){
     car.add(tube([[s*.73,1.03,-.85],[s*.68,1.5,-.5]],.036,paint));
     car.add(tube([[s*.7,1.03,-.83],[s*.655,1.5,-.49]],.016,CHROME));
-    var visor=ebox(.44,.02,.14,creamVinyl,s*.38,1.47,-.4); visor.rotation.x=.5; car.add(visor);
+    if(!topDown){ var visor=ebox(.44,.02,.14,creamVinyl,s*.38,1.47,-.4); visor.rotation.x=.5; car.add(visor); }
   });
   car.add(capsuleX(.035,1.42,paint,0,1.51,-.5));
   car.add(capsuleX(.018,1.42,CHROME,0,1.48,-.5));
   car.add(capsuleX(.024,1.5,CHROME,0,1.2,-.98));
-  car.add(tube([[0,1.5,-.5],[0,1.42,-.56]],.016,CHROME));
-  car.add(ebox(.36,.12,.03,CHROME,0,1.39,-.57));
-  var rvFace=mesh(new THREE.PlaneGeometry(.32,.09),MIRROR_M,0,1.39,-.552); car.add(rvFace);
+  /* rear-view mirror: on the top-down drive car it rides above the eye line */
+  var rvY=topDown?1.47:1.39;
+  car.add(tube([[0,1.5,-.5],[0,rvY+.03,-.56]],.016,CHROME));
+  car.add(ebox(.36,.12,.03,CHROME,0,rvY,-.57));
+  var rvFace=mesh(new THREE.PlaneGeometry(.32,.09),MIRROR_M,0,rvY,-.552); car.add(rvFace);
   var headlinerMat=new THREE.MeshLambertMaterial({color:0xf0dfba}); headlinerMat.side=THREE.DoubleSide;
-  car.add(ebox(1.62,.03,2.3,headlinerMat,0,1.435,0));
-  return {wheel:spinner,needle:needle};
+  if(!topDown)car.add(ebox(1.62,.03,2.3,headlinerMat,0,1.435,0));
+  bakeStatic(spinner); bakeStatic(needle);
+  return {wheel:spinner,needle:needle,wheelMount:wheelGroup};
 }
 function cabinGlass(car,pts,width,roofPts,roofMat,pillarMat){
   var glass=bodyFromProfile(pts,width,GLASS_M,.06);
@@ -876,7 +1019,8 @@ var contactTex=canvasTex(256,256,function(ctx,w,h){
   g.addColorStop(.82,"rgba(18,10,6,.16)"); g.addColorStop(1,"rgba(18,10,6,0)");
   ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
 });
-function makeCar(kind,color){
+function makeCar(kind,color,opts){
+  opts=opts||{};
   var car=new THREE.Group();
   /* show-car clearcoat over metallic-flake basecoat */
   var paint=new THREE.MeshPhysicalMaterial({color:color,roughness:.34,metalness:.32,
@@ -965,15 +1109,28 @@ function makeCar(kind,color){
       car.add(ebox(.038,gh,.045,CHROME,gx,.63,-2.9)); }
     wipers(car,1.16,-1.0,.72);
     /* low formal hardtop: glass, maroon roof, wide C-pillars, full cockpit */
-    var cock=cockpit(car,paint);
-    parts.steerWheel=cock.wheel; parts.speedNeedle=cock.needle;
-    cabinGlass(car,[[.84,1.02],[.48,1.5],[-.76,1.52],[-1.26,1.02]],1.42,
-      [[.56,1.44],[.44,1.57],[-.72,1.57],[-.92,1.44]],paint,paint);
+    var cock=cockpit(car,paint,opts.topDown);
+    parts.steerWheel=cock.wheel; parts.speedNeedle=cock.needle; parts.wheelMount=cock.wheelMount;
+    if(opts.topDown){
+      /* v6 drive car: top-down kustom — open sky over the driver, only the
+         raked windshield stays, so no roof clips through a kid's head */
+      var shield=bodyFromProfile([[.84,1.02],[.48,1.5],[.42,1.5],[.77,1.02]],1.42,GLASS_M,.03);
+      shield.castShadow=false; shield.renderOrder=3; car.add(shield);
+      /* folded top boot behind the seat */
+      car.add(capsuleX(.15,1.2,new THREE.MeshLambertMaterial({color:0xf0dfba}),0,1.16,1.08));
+    } else {
+      cabinGlass(car,[[.84,1.02],[.48,1.5],[-.76,1.52],[-1.26,1.02]],1.42,
+        [[.56,1.44],[.44,1.57],[-.72,1.57],[-.92,1.44]],paint,paint);
+    }
     [-1,1].forEach(function(s){
       var aPillar=ebox(.07,.56,.09,paint,s*.72,1.27,-.68); aPillar.rotation.x=.62; car.add(aPillar);
-      car.add(sidePanel([["M",.69,1.52],["L",1.32,1.02],["L",.86,1.02],["L",.44,1.52]],.06,paint,s,.74));
-      car.add(capsuleZ(.03,1.25,CHROME,s*.79,1.53,.09));
-      var vent=ebox(.04,.32,.3,CHROME_SOFT,s*.75,1.25,-.48); vent.rotation.x=.3; car.add(vent);
+      if(!opts.topDown){
+        car.add(sidePanel([["M",.69,1.52],["L",1.32,1.02],["L",.86,1.02],["L",.44,1.52]],.06,paint,s,.74));
+        car.add(capsuleZ(.03,1.25,CHROME,s*.79,1.53,.09));
+      }
+      var vent=ebox(.03,.3,.28,GLASS_M,s*.75,1.25,-.48); vent.rotation.x=.3;
+      vent.castShadow=false; vent.renderOrder=3; car.add(vent);
+      car.add(tube([[s*.75,1.1,-.38],[s*.75,1.39,-.47],[s*.75,1.12,-.62]],.012,CHROME));
     });
     car.add(capsuleX(.035,1.5,CHROME,0,1.53,-.54));
     /* rear chrome panel, exhausts, antenna */
@@ -1167,6 +1324,7 @@ function makeCar(kind,color){
   var blob=new THREE.Mesh(new THREE.PlaneGeometry(3.1,6.6),
     new THREE.MeshBasicMaterial({map:contactTex,transparent:true,opacity:.85,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=.02; blob.renderOrder=1; car.add(blob);
+  bakeStatic(car); /* v6: hundreds of parts -> ~30 draw calls per car */
   return car;
 }
 
@@ -1210,6 +1368,9 @@ var COLLECT_DEFS=[
 ];
 COLLECT_DEFS.forEach(function(def){
   var car=makeCar(def.kind,def.color);
+  /* display cars never spin wheels or hide bumpers: fold them into the body batch */
+  var dp=car.userData.parts; dp.wheels.concat(dp.bumpers).forEach(function(w){ w.userData.noBake=false; });
+  bakeStatic(car);
   car.position.set(def.pos[0],.18,def.pos[2]); car.rotation.y=def.rot; car.scale.setScalar(.92);
   scene.add(car);
   // dim "locked" veil: gray transparent shell sphere
@@ -1291,7 +1452,7 @@ PAINTS.forEach(function(c,i){
 var vrToast=textSprite("",{fs:54,scale:.0026}); vrToast.position.set(0,2.05,-2.7);
 vrToast.visible=false; rig.add(vrToast);
 var vrToastUntil=0;
-var vrDebugBoard=textSprite("VR FIX v5",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v6",{fs:44,scale:.0021});
 vrDebugBoard.position.set(0,.62,-2.7); vrDebugBoard.visible=false; rig.add(vrDebugBoard);
 
 /* ---------- drive-test road (off to the side) ---------- */
@@ -1316,12 +1477,12 @@ function layoutDashes(){
 layoutDashes();
 var roadProps=[];
 for(var rp=0;rp<16;rp++){ var side=rp%2?1:-1;
-  var c=cactus(0,0,.8+Math.random()*.7); scene.remove(c); c.position.set(side*(8+Math.random()*7),0,6-rp*15); roadGroup.add(c); roadProps.push(c); }
+  var c=cactus(0,0,.8+Math.random()*.7); scene.remove(c); c.position.set(side*(8+Math.random()*7),0,6-rp*15); bakeStatic(c); roadGroup.add(c); roadProps.push(c); }
 for(var pp=0;pp<12;pp++){ [-7.6,7.6].forEach(function(px){
   var pole=new THREE.Group();
   var post=cyl(.09,.11,5.6,0x6b4a30,8,.9); post.position.y=2.8; pole.add(post);
   var cross=box(1.5,.12,.12,0x6b4a30,.9); cross.position.y=5.15; pole.add(cross);
-  pole.position.set(px,0,4-pp*20); roadGroup.add(pole); roadProps.push(pole); }); }
+  pole.position.set(px,0,4-pp*20); bakeStatic(pole); roadGroup.add(pole); roadProps.push(pole); }); }
 for(var sc=0;sc<22;sc++){ var scrub=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.6,0),mat(0x8a7a4a,.95));
   scrub.position.set((sc%2?1:-1)*(6+Math.random()*9),.3,4-sc*11); scrub.castShadow=true;
   roadGroup.add(scrub); roadProps.push(scrub); }
@@ -1331,7 +1492,7 @@ for(var sc=0;sc<22;sc++){ var scrub=new THREE.Mesh(new THREE.DodecahedronGeometr
 var startArch=new THREE.Group(); startArch.position.set(0,0,-14); roadGroup.add(startArch);
 [-4.8,4.8].forEach(function(x){ var post=box(.4,5,.4,0x2b2f3a,.6); post.position.set(x,2.5,0); startArch.add(post); });
 var archSign=textSprite("🏁 DRIVE TEST 🏁",{fs:72,scale:.004}); archSign.position.set(0,5.3,0); startArch.add(archSign);
-var driveCar=makeCar("kustom",PAINTS[0]); driveCar.position.set(0,0,0); roadGroup.add(driveCar);
+var driveCar=makeCar("kustom",PAINTS[0],{topDown:true}); driveCar.position.set(0,0,0); roadGroup.add(driveCar);
 var drivePaint=driveCar.userData.parts.paint;
 // coins + cones pools
 var coinsPool=[],conesPool=[];
@@ -1346,16 +1507,16 @@ for(var cp=0;cp<14;cp++){
   coneG.visible=false; roadGroup.add(coneG); conesPool.push(coneG);
 }
 // in-VR steering arrows + dash, attached to rig during drive
-var steerL3d=makeButton("◀","",0x25a7ad,.8); steerL3d.position.set(-.98,.8,-1.4); steerL3d.rotation.y=.35; steerL3d.visible=false; driveCar.add(steerL3d);
-var steerR3d=makeButton("▶","",0x25a7ad,.8); steerR3d.position.set(.98,.8,-1.4); steerR3d.rotation.y=-.35; steerR3d.visible=false; driveCar.add(steerR3d);
+var steerL3d=makeButton("◀","",0x25a7ad,.8); steerL3d.position.set(-.95,1.3,-1.5); steerL3d.rotation.y=.35; steerL3d.visible=false; driveCar.add(steerL3d);
+var steerR3d=makeButton("▶","",0x25a7ad,.8); steerR3d.position.set(.95,1.3,-1.5); steerR3d.rotation.y=-.35; steerR3d.visible=false; driveCar.add(steerR3d);
 bindAction(steerL3d,{type:"steer",dir:-1});
 bindAction(steerR3d,{type:"steer",dir:1});
-var soundBtn3d=makeButton("🔊","",0x2b2f3a,.55); soundBtn3d.position.set(.8,1.36,-1.05); soundBtn3d.rotation.y=-.3; soundBtn3d.visible=false; driveCar.add(soundBtn3d);
+var soundBtn3d=makeButton("🔊","",0x2b2f3a,.55); soundBtn3d.position.set(.62,1.38,-.92); soundBtn3d.rotation.y=-.3; soundBtn3d.visible=false; driveCar.add(soundBtn3d);
 bindAction(soundBtn3d,{type:"sound"});
-var exitBtn3d=makeButton("✕ EXIT","",0xe63b4e,.95); exitBtn3d.position.set(1.02,1.58,-1.55); exitBtn3d.rotation.y=-.32; exitBtn3d.visible=false; driveCar.add(exitBtn3d);
+var exitBtn3d=makeButton("✕ EXIT","",0xe63b4e,.95); exitBtn3d.position.set(.98,1.7,-1.5); exitBtn3d.rotation.y=-.32; exitBtn3d.visible=false; driveCar.add(exitBtn3d);
 bindAction(exitBtn3d,{type:"exitDrive"});
-var dashText=textSprite("",{fs:52,scale:.0019}); dashText.position.set(-.1,1.54,-2.1); dashText.visible=false; driveCar.add(dashText);
-function dashLabel(){ return "⏱ "+Math.ceil(Math.max(0,state.driveTime))+"s   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph"; }
+var dashText=textSprite("",{fs:52,scale:.0019}); dashText.position.set(-.1,1.78,-2.2); dashText.visible=false; driveCar.add(dashText);
+function dashLabel(){ return "⏱ "+Math.ceil(Math.max(0,state.driveTime))+"s   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph  ⚙"+driveGear; }
 
 /* ---------- game logic ---------- */
 var toastTimer=null;
@@ -1416,6 +1577,15 @@ function doCollect(entry){
   entry.label.userData.redraw("⭐ "+entry.name+"\nIn your collection!");
   toast("🎉 Collected the "+entry.name+"!"); jingle(); spinStarter(); refreshHUD();
 }
+/* v6: only one "place" renders at a time. The garage is 70 m from the
+   road and never moved, so it looked frozen while the road scrolled; hiding
+   it is more convincing and saves draw calls in both modes. */
+function setDriveScene(driving){
+  driveCar.visible=driving; roadGroup.visible=driving;
+  [garage,desertNear,starter,starterLabel,panel,swatches].forEach(function(o){ o.visible=!driving; });
+  collectibles.forEach(function(e){ e.group.visible=!driving; e.label.visible=!driving;
+    e.veil.visible=!driving&&!e.owned; });
+}
 function startDrive(){
   if(state.mode==="drive")return;
   state.mode="drive"; state.driveTime=30; state.driveCoins=0; state.carX=0; state.steer=0;
@@ -1425,10 +1595,11 @@ function startDrive(){
   drivePaint.color.set(PAINTS[state.paint]);
   coinsPool.concat(conesPool).forEach(function(o){o.visible=false;});
   spawnTimer=0;
-  rig.position.set(ROAD_X+.38,-.1+xrHeightOffset,.52); rig.rotation.set(0,0,0);
+  setDriveScene(true); driveGear=1; seatCalib=null; seatCalibWait=3; wheelGrabs={}; vrWheelSteer=null;
+  rig.position.set(ROAD_X-.38,xrHeightOffset,.3); rig.rotation.set(0,0,0);
   steerL3d.visible=steerR3d.visible=dashText.visible=soundBtn3d.visible=exitBtn3d.visible=true;
   $("steerL").classList.remove("hidden"); $("steerR").classList.remove("hidden");
-  toast("🏁 You're in the driver seat! Steer with thumbstick or ◀ ▶!"); beep(523,.15,"square",.1); setTimeout(function(){beep(1046,.3,"square",.1)},180);
+  toast(renderer.xr.isPresenting?"🏁 Driver seat! Squeeze to grab the wheel · Right trigger = gas":"🏁 You're in the driver seat! Steer with A/D or ◀ ▶ · W/S gas & brake"); beep(523,.15,"square",.1); setTimeout(function(){beep(1046,.3,"square",.1)},180);
   refreshHUD();
 }
 function endDrive(){
@@ -1436,6 +1607,7 @@ function endDrive(){
   stopEngine(); state.speed=0;
   camera.fov=62; camera.updateProjectionMatrix();
   rigYaw=0; rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0);
+  setDriveScene(false); sandTex.offset.set(0,0); wheelGrabs={}; vrWheelSteer=null; seatCalib=null;
   steerL3d.visible=steerR3d.visible=dashText.visible=soundBtn3d.visible=exitBtn3d.visible=false;
   $("steerL").classList.add("hidden"); $("steerR").classList.add("hidden");
   toast("🏁 Drive done! +"+state.driveCoins+" 🪙",3200); jingle(); refreshHUD();
@@ -1452,7 +1624,7 @@ function handleAction(a){
   else if(a.type==="exitDrive"){ if(state.mode==="drive")endDrive(); }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR FIX v5) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v6) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -1475,7 +1647,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR FIX v5] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v6] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -1490,13 +1662,13 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR FIX v5 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v6 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
-  var txt="VR FIX v5 · controllers: "+vrDebug.sources+
+  var txt="VR BEST v6 · controllers: "+vrDebug.sources+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"")+
-    "\nPoint + trigger · Left stick walk · Right stick turn · Squeeze = recenter";
+    "\nPoint + trigger · Left stick walk · Right stick turn · Hold squeeze or B/Y = recenter";
   if(txt!==vrDebugShown){ vrDebugShown=txt; vrDebugBoard.userData.redraw(txt); }
 }
 function describeSources(session){
@@ -1516,10 +1688,10 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):"miss (nothing there)";
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR FIX v5] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v6] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
-  if(hit){ flashRoot(hit.root); handleAction(hit.action); }
-  else beep(196,.12,"sine",.06);
+  if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
+  else if(state.mode!=="drive") beep(196,.12,"sine",.06); /* triggers are gas/brake while driving */
   return hit;
 }
 var flashUntil=new Map();
@@ -1566,10 +1738,10 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR FIX v5] controller connected:",
+      if(window.console)console.log("[VR BEST v6] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR FIX v5] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v6] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
   var grip=renderer.xr.getControllerGrip(ci2);
@@ -1628,7 +1800,7 @@ function attachSessionInput(session){
   session.addEventListener("selectend",function(){});
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR FIX v5 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v6 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -1644,8 +1816,24 @@ function readStick(gp){
   return {x:Math.max(-1,Math.min(1,x)),y:Math.max(-1,Math.min(1,y))};
 }
 var padPrev={},vrMove={x:0,y:0},vrTurnX=0,vrSteerX=0,turnCooldown=0,rigYaw=0;
+var vrThrottleY=0,vrGas=0,vrBrake=0,squeezeHeld={},inputDt=0;
+function sourceFor(hand){
+  var s=renderer.xr.getSession(); if(!s||!s.inputSources||!hand)return null;
+  for(var i=0;i<s.inputSources.length;i++)if(s.inputSources[i].handedness===hand)return s.inputSources[i];
+  return null;
+}
+/* v6 haptics: buzz on button press, engine rumble, cone hits */
+function haptic(src,intensity,ms){
+  try{ var gp=src&&src.gamepad, h=gp&&gp.hapticActuators&&gp.hapticActuators[0];
+    if(h&&h.pulse)h.pulse(Math.max(0,Math.min(1,intensity)),ms); }catch(e){}
+}
+function hapticAll(intensity,ms){
+  if(!renderer.xr.isPresenting)return;
+  var s=renderer.xr.getSession(); if(!s||!s.inputSources)return;
+  for(var i=0;i<s.inputSources.length;i++)haptic(s.inputSources[i],intensity,ms);
+}
 function pollSources(sources,getRay){
-  vrMove={x:0,y:0}; vrTurnX=0; vrSteerX=0;
+  vrMove={x:0,y:0}; vrTurnX=0; vrSteerX=0; vrThrottleY=0; vrGas=0; vrBrake=0;
   if(!sources)return;
   var seen={};
   for(var i=0;i<sources.length;i++){
@@ -1653,6 +1841,9 @@ function pollSources(sources,getRay){
     var hand=src.handedness||("src"+i); seen[hand]=true;
     var stick=readStick(gp);
     if(Math.abs(stick.x)>Math.abs(vrSteerX))vrSteerX=stick.x;
+    if(Math.abs(stick.y)>Math.abs(vrThrottleY))vrThrottleY=stick.y;
+    var trig=(gp.buttons&&gp.buttons[0])?(gp.buttons[0].value||(gp.buttons[0].pressed?1:0)):0;
+    if(hand==="left")vrBrake=Math.max(vrBrake,trig); else vrGas=Math.max(vrGas,trig);
     if(hand==="right"){ vrTurnX=stick.x; if(Math.abs(stick.y)>Math.abs(vrMove.y))vrMove.y=stick.y; }
     else { vrMove.x=stick.x; vrMove.y=stick.y; if(hand!=="left")vrTurnX=stick.x; }
     var prev=padPrev[hand]||[];
@@ -1663,8 +1854,18 @@ function pollSources(sources,getRay){
       if(ray)pressFromRay(ray.origin,ray.dir,src.handedness,
         edge(0)?"gamepad trigger":"gamepad A/X");
     }
-    if(edge(1)){ /* squeeze: recenter in garage, bail out of a drive */
-      if(state.mode==="drive")endDrive(); else recenterRig();
+    /* v6: a quick squeeze no longer ends a drive or teleports you (kids
+       squeeze grips all the time). Drive: squeeze grabs the wheel, B/Y
+       exits, stick-click re-centers the seat. Garage: HOLD squeeze ~0.5 s
+       or press B/Y to recenter. */
+    if(state.mode==="drive"){
+      if(edge(5))endDrive();
+      else if(edge(3))requestSeatRecenter();
+    } else {
+      if(edge(5))recenterRig();
+      if(pressed(1)){ var before=squeezeHeld[hand]||0; squeezeHeld[hand]=before+inputDt;
+        if(before<.45&&squeezeHeld[hand]>=.45)recenterRig(); }
+      else squeezeHeld[hand]=0;
     }
     padPrev[hand]=[pressed(0),pressed(1),pressed(2),pressed(3),pressed(4),pressed(5)];
   }
@@ -1695,6 +1896,67 @@ function applyGarageStick(move,turnX,dt,headYaw){
   rig.rotation.set(0,rigYaw,0);
 }
 
+/* ---- v6 grab-the-wheel steering ----
+   Squeeze with a hand near the steering wheel to grab it; turning your
+   hand around the column turns the wheel (and the car) 1:1. Both hands
+   can hold it. Thumbstick steering still works when nobody holds it. */
+var wheelGrabs={},vrWheelSteer=null;
+function gripWorld(src){
+  try{ var frame=renderer.xr.getFrame(),ref=renderer.xr.getReferenceSpace();
+    var space=src.gripSpace||src.targetRaySpace; if(!frame||!ref||!space)return null;
+    var pose=frame.getPose(space,ref); if(!pose)return null;
+    var p=pose.transform.position; rig.updateMatrixWorld();
+    return rig.localToWorld(new THREE.Vector3(p.x,p.y,p.z));
+  }catch(e){ return null; }
+}
+function updateWheelGrab(sources){
+  vrWheelSteer=null;
+  var mount=driveCar.userData.parts.wheelMount; if(!mount)return;
+  mount.updateMatrixWorld(true);
+  var sum=0,n=0,live={};
+  for(var i=0;i<sources.length;i++){
+    var src=sources[i],gp=src.gamepad; if(!gp)continue;
+    var hand=src.handedness||("src"+i);
+    if(!(gp.buttons&&gp.buttons[1]&&gp.buttons[1].pressed))continue;
+    var wp=gripWorld(src); if(!wp)continue;
+    var lp=mount.worldToLocal(wp), ang=Math.atan2(lp.y,lp.x), g=wheelGrabs[hand];
+    if(!g){
+      if(Math.sqrt(lp.x*lp.x+lp.y*lp.y)<.42&&Math.abs(lp.z)<.32){
+        g=wheelGrabs[hand]={ang0:ang,steer0:state.steerAngle}; haptic(src,.6,50);
+      } else continue;
+    }
+    live[hand]=true;
+    var d=ang-g.ang0; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
+    sum+=Math.max(-1,Math.min(1,g.steer0-d/2)); n++;
+  }
+  Object.keys(wheelGrabs).forEach(function(k){ if(!live[k])delete wheelGrabs[k]; });
+  if(n)vrWheelSteer=sum/n;
+}
+/* ---- v6 driver seat ----
+   v5 parked the rig at x=+0.38 — the PASSENGER seat — and ignored how
+   tall the player is, so standing kids had their head in the roof. Now,
+   a few frames after the drive starts, we read where the head actually is
+   in the tracking space and move the rig so the eyes land exactly on the
+   driver's eye point, facing down the road. The cockpit is locked to the
+   player (no roll/bounce) — the rumble comes through the controllers. */
+var SEAT_EYE=new THREE.Vector3(-.38,1.40,.30),Y_AXIS=new THREE.Vector3(0,1,0);
+var seatCalib=null,seatCalibWait=0,driveGear=1;
+function requestSeatRecenter(){ seatCalib=null; seatCalibWait=2; toast("💺 Seat re-centered!",1200); beep(587,.1,"triangle",.08); }
+function placeSeatRig(){
+  if(!seatCalib){
+    if(seatCalibWait>0)seatCalibWait--;
+    else { var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+      seatCalib={head:camera.position.clone(),yaw:-Math.atan2(-fwd.x,-fwd.z)}; }
+  }
+  var head=seatCalib?seatCalib.head:new THREE.Vector3(0,1.4,0);
+  var carYaw=driveCar.rotation.y, yaw=(seatCalib?seatCalib.yaw:0)+carYaw;
+  var eye=SEAT_EYE.clone().applyAxisAngle(Y_AXIS,carYaw);
+  eye.x+=ROAD_X+state.carX;
+  var off=head.clone().applyAxisAngle(Y_AXIS,yaw);
+  rig.position.set(eye.x-off.x,eye.y-off.y,eye.z-off.z);
+  rig.rotation.set(0,yaw,0);
+}
+
 /* gaze dwell fallback: hold your look on a target ~1.6 s. A controller
    ray already on a target takes precedence so it never double-fires. */
 var gazeTarget=null,gazeTime=0,gazeCooldown=0;
@@ -1705,6 +1967,7 @@ gazeRing.position.set(0,0,-1.2); gazeRing.renderOrder=99; camera.add(gazeRing);
 /* Per-frame VR input: beams, hover, sticks, gaze. Fully guarded — a
    failure here must never stop rendering, driving, or the camera. */
 function updateVRInput(dt){
+  inputDt=dt;
   var presenting=renderer.xr.isPresenting;
   vrDebugBoard.visible=presenting&&state.mode==="garage";
   if(vrToast.visible&&(!presenting||performance.now()>vrToastUntil))vrToast.visible=false;
@@ -1719,11 +1982,13 @@ function updateVRInput(dt){
     var desc=describeSources(session);
     if(desc!==vrDebug.sources){ vrDebug.sources=desc; refreshDebugBoard(); }
     pollSources(sources,sourceRay);
-    var roots=new Set(),controllerOnTarget=false;
+    if(state.mode==="drive")updateWheelGrab(sources); else { wheelGrabs={}; vrWheelSteer=null; }
+    var roots=new Set(),controllerOnTarget=false,hasPointer=false;
     rayVisuals.forEach(function(v){ v.group.visible=false; v.cursor.visible=false; });
     for(var i=0;i<sources.length;i++){
       var src=sources[i];
       if(src.targetRayMode&&src.targetRayMode!=="tracked-pointer")continue;
+      hasPointer=true;
       var slot=src.handedness==="right"?1:0;
       var vis=rayVisuals[slot];
       var ray=sourceRay(src);
@@ -1738,9 +2003,10 @@ function updateVRInput(dt){
       if(hit){ roots.add(hit.root); controllerOnTarget=true;
         vis.cursor.visible=true; vis.cursor.position.set(0,0,-len); }
     }
-    /* gaze dwell (only when no controller ray is on a target) */
+    /* gaze dwell: only when there are no controllers/hands at all (v6).
+       With controllers, staring at EXIT or REPAIR used to fire it by itself. */
     gazeCooldown=Math.max(0,gazeCooldown-dt);
-    if(!controllerOnTarget&&gazeCooldown<=0){
+    if(!controllerOnTarget&&!hasPointer&&gazeCooldown<=0){
       var origin=new THREE.Vector3(),dir=new THREE.Vector3(0,0,-1);
       camera.getWorldPosition(origin); camera.getWorldDirection(dir);
       var gHit=pickFrom(origin,dir);
@@ -1765,7 +2031,7 @@ function updateVRInput(dt){
       camera.getWorldDirection(headDir);
       applyGarageStick(vrMove,vrTurnX,dt,Math.atan2(-headDir.x,-headDir.z));
     }
-  }catch(err){ if(window.console)console.error("[VR FIX v5] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v6] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -1809,7 +2075,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Thunder Kustom!"); });
 
-/* ---------- WebXR: Enter VR on Oculus Quest (VR FIX v5) ---------- */
+/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v6) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -1820,14 +2086,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR FIX v5) so a failure can be read back
+   and are logged on screen (VR BEST v6) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR FIX v5\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v6\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -1950,12 +2216,12 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR FIX v5 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v6 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR FIX v5 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v6 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
@@ -1965,14 +2231,15 @@ renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.displ
   rigYaw=0;
   var session=renderer.xr.getSession(); if(session)attachSessionInput(session);
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR FIX v5 session started · inputs: "+vrDebug.sources);
-  if(state.mode==="drive")rig.position.set(ROAD_X+state.carX+.38,-.1+xrHeightOffset,.52); else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
+  xrNote("VR BEST v6 session started · inputs: "+vrDebug.sources);
+  if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
 renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
+  vrGas=0; vrBrake=0; vrThrottleY=0; wheelGrabs={}; vrWheelSteer=null; squeezeHeld={};
   toast("Back from VR — tap Enter VR to jump back in!"); });
 
 /* ---------- drive simulation ---------- */
-var spawnTimer=0,elapsed=0;
+var spawnTimer=0,elapsed=0,hapticTimer=0;
 function spawnObstacle(){
   var lane=[-2.6,0,2.6][Math.floor(Math.random()*3)];
   var pool=Math.random()<.62?coinsPool:conesPool;
@@ -1987,23 +2254,42 @@ function updateDrive(dt){
   if(Math.abs(vrSteerX)>.15)target=Math.max(-1,Math.min(1,vrSteerX));
   if(keys["arrowleft"]||keys["a"])target=-1;
   if(keys["arrowright"]||keys["d"])target=1;
-  state.steerAngle+=(target-state.steerAngle)*Math.min(1,dt*6.5);
-  /* engine pulls away, speed builds; cone hits scrub speed off */
-  state.speed+=(26-state.speed)*Math.min(1,dt*.5);
-  var speed=state.speed, ratio=speed/26;
+  if(vrWheelSteer!==null) state.steerAngle+=(vrWheelSteer-state.steerAngle)*Math.min(1,dt*14);
+  else state.steerAngle+=(target-state.steerAngle)*Math.min(1,dt*6.5);
+  /* v6 throttle: cruises on its own (kid-friendly); right trigger / stick
+     up / W = gas, left trigger / stick down / S = brake. Shoulder slows. */
+  var gas=Math.max(vrGas,vrThrottleY<-.25?-vrThrottleY:0,(keys["w"]||keys["arrowup"])?1:0);
+  var brake=Math.max(vrBrake,vrThrottleY>.25?vrThrottleY:0,(keys["s"]||keys["arrowdown"])?1:0);
+  var onShoulder=Math.abs(state.carX)>2.9;
+  var cruise=Math.max(4,22+gas*14-brake*20); if(onShoulder)cruise=Math.min(cruise,15);
+  state.speed+=(cruise-state.speed)*Math.min(1,dt*(brake>.1?1.5:(onShoulder?1:.5)));
+  var speed=state.speed, ratio=Math.min(1,speed/36);
+  /* 3-speed automatic: rpm climbs through each gear and drops on the shift */
+  var GEARS=[0,10,20,40],g=1; while(g<3&&speed>=GEARS[g])g++;
+  var rpm=.32+.68*Math.min(1,Math.max(0,(speed-GEARS[g-1])/(GEARS[g]-GEARS[g-1])));
+  if(g!==driveGear){ if(g>driveGear)hapticAll(.3,40); driveGear=g; }
+  var presentingVR=renderer.xr.isPresenting;
   /* speed-sensitive steering: eager at low speed, calmer flat-out */
   var lateral=state.steerAngle*(3.2+speed*.19)*(1-.32*ratio);
   state.carX=Math.max(-3.3,Math.min(3.3,state.carX+lateral*dt));
   driveCar.position.x=state.carX;
-  driveCar.rotation.z=state.steerAngle*.05+Math.sin(elapsed*27)*.004*ratio;
   driveCar.rotation.y=-state.steerAngle*.1;
-  driveCar.rotation.x=.016*(1-ratio);
-  driveCar.position.y=Math.abs(Math.sin(elapsed*13))*.022*ratio;
+  if(presentingVR){ /* comfort: cockpit stays rock-steady around your head */
+    driveCar.rotation.z=0; driveCar.rotation.x=0; driveCar.position.y=0;
+  } else {
+    driveCar.rotation.z=state.steerAngle*.05+Math.sin(elapsed*27)*.004*ratio+(onShoulder?Math.sin(elapsed*40)*.006:0);
+    driveCar.rotation.x=.016*(1-ratio);
+    driveCar.position.y=Math.abs(Math.sin(elapsed*13))*.022*ratio;
+  }
+  /* desert floor scrolls with the road so the ground no longer looks frozen */
+  sandTex.offset.y=(sandTex.offset.y+speed*dt*46/380)%1;
+  hapticTimer-=dt;
+  if(hapticTimer<=0){ hapticTimer=.12; hapticAll(.03+rpm*.08+(onShoulder?.35:0),80); }
   driveCar.userData.parts.wheels.forEach(function(w){ w.rotation.x-=dt*speed*2.1; });
   var dp=driveCar.userData.parts;
   if(dp.steerWheel)dp.steerWheel.rotation.z=-state.steerAngle*2.0;
   if(dp.speedNeedle)dp.speedNeedle.rotation.z=2.25-Math.min(1,(speed*2.3)/120)*4.5;
-  updateEngine(ratio,state.steerAngle);
+  updateEngine(rpm*.85+ratio*.15,state.steerAngle,ratio);
   dashData.forEach(function(d){ d.z+=speed*dt; if(d.z>14)d.z-=34*7; });
   layoutDashes();
   roadProps.forEach(function(p){ p.position.z+=speed*dt; if(p.position.z>16)p.position.z-=240; });
@@ -2012,7 +2298,7 @@ function updateDrive(dt){
   coinsPool.forEach(function(coin){ if(!coin.visible)return;
     coin.position.z+=speed*dt; coin.rotation.z+=dt*4;
     if(!coin.userData.hit&&Math.abs(coin.position.z)<1.6&&Math.abs(coin.position.x-state.carX)<1.25){
-      coin.userData.hit=true; coin.visible=false; state.driveCoins+=5; coinSound();
+      coin.userData.hit=true; coin.visible=false; state.driveCoins+=5; coinSound(); hapticAll(.35,60);
       dashText.userData.redraw(dashLabel());
       $("objective").textContent=objective();
     }
@@ -2023,7 +2309,7 @@ function updateDrive(dt){
     if(!cone.userData.hit&&Math.abs(cone.position.z)<1.4&&Math.abs(cone.position.x-state.carX)<1.05){
       cone.userData.hit=true; cone.rotation.x=-1.4; cone.position.y=.3;
       state.driveCoins=Math.max(0,state.driveCoins-5); state.speed*=.55;
-      beep(160,.3,"sawtooth",.1);
+      beep(160,.3,"sawtooth",.1); hapticAll(1,180);
       toast("💥 Cone! −5 🪙",1200);
       dashText.userData.redraw(dashLabel());
     }
@@ -2055,11 +2341,7 @@ function animate(){
     // camera: garage orbit, or driver-seat POV on the road
     var rumble=(state.mode==="drive")?Math.sin(elapsed*31)*.006*(state.speed/26):0;
     if(renderer.xr.isPresenting){
-      if(state.mode==="drive"){
-        /* head sits in the driver seat; rig follows the car sideways */
-        rig.position.set(ROAD_X+state.carX+.38,-.1+xrHeightOffset+rumble,.52);
-        rig.rotation.set(0,-state.steerAngle*.04,state.steerAngle*.03);
-      }
+      if(state.mode==="drive") placeSeatRig(); /* head-calibrated driver seat */
     } else if(state.mode==="garage"){
       rig.position.set(0,0,0); rig.rotation.set(0,0,0);
       var cx=Math.sin(orbit.theta)*Math.sin(orbit.phi)*orbit.dist;
@@ -2070,10 +2352,10 @@ function animate(){
     } else {
       /* fallback driver POV: eye behind the wheel, long hood ahead */
       rig.position.set(ROAD_X+state.carX,0,0); rig.rotation.set(0,0,0);
-      camera.position.set(-.38,1.43+rumble,.62);
+      camera.position.set(-.38,1.40+rumble,.36);
       camera.rotation.order="YXZ";
       camera.rotation.y=state.lookYaw-state.steerAngle*.05;
-      camera.rotation.x=-.16+state.lookPitch;
+      camera.rotation.x=-.11+state.lookPitch;
       camera.rotation.z=state.steerAngle*.035+Math.sin(elapsed*23)*.003*(state.speed/26);
     }
   }catch(err){ if(window.console)console.error(err); }
@@ -2097,6 +2379,7 @@ scene.traverse(function(o){
     if(bs&&bs.radius*scale<.3)o.castShadow=false;
   }
 });
+setDriveScene(false);
 refreshHUD();
 refreshDebugBoard();
 window.__garageVR={state:state,scene:scene,camera:camera,rig:rig,renderer:renderer,
@@ -2105,7 +2388,9 @@ window.__garageVR={state:state,scene:scene,camera:camera,rig:rig,renderer:render
   actionLabel:actionLabel,readStick:readStick,pollSources:pollSources,
   applyGarageStick:applyGarageStick,updateVRInput:updateVRInput,
   repairBtn3d:repairBtn3d,panel:panel,
-  get rigYaw(){return rigYaw;},get vrSteerX(){return vrSteerX;}};
+  get rigYaw(){return rigYaw;},get vrSteerX(){return vrSteerX;},
+  driveCar:driveCar,placeSeatRig:placeSeatRig,updateWheelGrab:updateWheelGrab,
+  get vrWheelSteer(){return vrWheelSteer;},get seatCalib(){return seatCalib;}};
 }
 setTimeout(init,10);
 })();
