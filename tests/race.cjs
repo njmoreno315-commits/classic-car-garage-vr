@@ -94,6 +94,21 @@ const assert=require('node:assert/strict');
       // easy: a phone player who only steers (no gas) still gets on the podium, new or level 12
       out.easyWithoutGas=[0,1100].every(xp=>g.TRACKS.every(k=>{ g.doTrack(k.id); return lvl('easy',xp,false).place<=2; }));
       g.doRivals('normal');
+      // v13 finish times: exact at the line, one best per track, only a faster finish replaces it, unfinished races never count
+      const msg=()=>document.getElementById('toast').textContent, T=g.TRACKS.map(k=>k.id);
+      out.timeText=[g.timeText(48.2),g.timeText(59.999),g.timeText(61.05),g.timeText(125)].join()==='0:48.20,1:00.00,1:01.05,2:05.00';
+      out.everyTrackHasBest=g.TRACKS.every(k=>s.best[k.id]>=k.len/60&&s.best[k.id]<=k.len/10);
+      const timed=()=>{ let n=0; s.decal=null; g.startRace(); s.countdown=0; while(s.mode==='drive'&&n<12000){ s.steer=dodge(g,s); if(n===600)out.clock=g.dashLabel().includes('⏱ 0:10 ')&&g.dashText.material.map.image.width<1010; g.updateDrive(1/60); n++; } s.steer=0; return n; };
+      s.best={}; g.doTrack('desert'); out.noBestYet=!/best/i.test(document.getElementById('trackBtn').textContent);
+      const steps=timed(), first=s.best.desert; log.push(['time',steps,first]);
+      out.timeExact=first*60>steps-2-.4&&first*60<=steps-1+.4; out.firstIsBest=msg().includes(g.timeText(first)+' · NEW BEST!')&&Object.keys(s.best).join()==='desert';
+      s.best.desert=20; timed(); out.slowerKeepsBest=s.best.desert===20&&msg().includes(' · best 0:20.00')&&!msg().includes('NEW');
+      s.best.desert=149; timed(); out.fasterReplacesBest=s.best.desert<149&&msg().includes('NEW BEST!');
+      const kept=JSON.stringify(s.best); g.startRace(); s.countdown=0; for(let i=0;i<600;i++)g.updateDrive(1/60); g.handleAction({type:'exitDrive'});
+      g.startRace(); s.countdown=0; key('s',true); for(let i=0;i<9100;i++)g.updateDrive(1/60); key('s',false); out.unfinishedNeverCounts=s.mode==='garage'&&JSON.stringify(s.best)===kept;
+      g.startRace(); for(let i=0;i<60;i++)g.updateDrive(1/60); out.countdownIsFree=s.race.time===0&&s.countdown>0; g.handleAction({type:'exitDrive'});
+      out.bestShown=document.getElementById('trackBtn').textContent.includes('best '+g.timeText(s.best.desert)); g.doTrack(T[0]); out.bestPerTrack=!/best/i.test(document.getElementById('trackBtn').textContent);
+      s.best={sprint:31.25,desert:48.07};
       s.chests=1; s.xp2=0; g.doTrack('desert'); g.doDecal('flames');
       // chest prizes
       const c0=s.coins; g.openChest(()=>.2); out.coins=s.coins>c0&&s.chests===0;
@@ -104,21 +119,23 @@ const assert=require('node:assert/strict');
       // leaving early gives no race reward; parking to the time limit neither
       const x=s.xp,n=s.races; g.startRace(); s.countdown=0; for(let i=0;i<60;i++)g.updateDrive(1/60); g.handleAction({type:'exitDrive'});
       out.quit=s.races===n&&s.xp-x===0;
-      s.coins=77; g.doTrack('mesa'); g.doRivals('hard'); g.saveGame(); out.want=JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2,s.track,s.rivals]); out.log=log; return out; });
+      s.coins=77; g.doTrack('mesa'); g.doRivals('hard'); g.saveGame(); out.want=JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2,s.track,s.rivals,s.best]); out.log=log; return out; });
     console.log(JSON.stringify(r,null,1));
     for(const [k,v] of Object.entries(r))assert(v,k);
     await page.reload(); await page.waitForFunction(()=>window.__garageVR);
-    assert.equal(await page.evaluate(()=>{const s=window.__garageVR.state;return JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2,s.track,s.rivals]);}),r.want,'save survives reload');
+    assert.equal(await page.evaluate(()=>{const s=window.__garageVR.state;return JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2,s.track,s.rivals,s.best]);}),r.want,'save survives reload');
     // a broken save must not break the game
-    await page.evaluate(()=>localStorage.setItem('ccgvr-save-1','{"v":1,"coins":"x","decal":"nope","track":"nope","rivals":"nope","owned":5,"repairs":-3}'));
+    await page.evaluate(()=>localStorage.setItem('ccgvr-save-1','{"v":1,"coins":"x","decal":"nope","track":"nope","rivals":"nope","best":{"sprint":0.01,"desert":"fast","mesa":100,"nope":50},"owned":5,"repairs":-3}'));
     await page.reload(); await page.waitForFunction(()=>window.__garageVR);
     assert.equal(await page.evaluate(()=>window.__garageVR.state.coins),0);
+    // times no car could drive are dropped, a real one stays
+    assert.equal(await page.evaluate(()=>JSON.stringify(window.__garageVR.state.best)),'{"mesa":100}');
     // a save from before v11 has no track, a broken one a wrong track: both get the road players know
     assert.equal(await page.evaluate(()=>window.__garageVR.track().id),'desert');
     assert.equal(await page.evaluate(()=>window.__garageVR.state.rivals),'normal');
     await page.click('#playBtn'); await page.click('#rivalsBtn'); assert.match(await page.textContent('#rivalsBtn'),/Rivals: Hard/);
     await page.click('#trackBtn'); assert.match(await page.textContent('#trackBtn'),/Mesa Tour · 2400 m/);
     assert.deepEqual(errors,[]);
-    console.log('PASS: race, three tracks, rival difficulty, curves and hills, rivals, XP, decals, chests, saving.');
+    console.log('PASS: race, three tracks, rival difficulty, finish times, curves and hills, rivals, XP, decals, chests, saving.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

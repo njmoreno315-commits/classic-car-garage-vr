@@ -45,6 +45,8 @@ const assert=require('node:assert/strict');
       wait(380); const plates=g.panel.children.filter(o=>o.userData.plate).map(o=>({x:o.position.x,y:o.position.y,w:o.userData.plate.geometry.parameters.width,h:o.userData.plate.geometry.parameters.height}));
       out.panelButtons=plates.length===6&&plates.every((a,i)=>Math.abs(a.x)+a.w/2<1.15&&plates.slice(i+1).every(b=>Math.abs(a.x-b.x)-(a.w+b.w)/2>.03||Math.abs(a.y-b.y)-(a.h+b.h)/2>.03));
       out.labelsFit=[g.trackBtn3d,g.rivalsBtn3d].every(b=>b.userData.text.scale.x<=b.userData.plate.geometry.parameters.width&&b.userData.text.scale.y<=.42);
+      // v13: the best time fits on the RACE button
+      g.state.best={mesa:248.88}; g.doTrack('mesa'); const rt=g.raceBtn3d.userData; out.bestFits=rt.text.scale.x<rt.plate.geometry.parameters.width&&rt.text.scale.y<=.42; g.state.best={}; g.doTrack('desert');
       aim(at(g.rivalsBtn3d)); tick(); press(Rt,0,true); tick(5); press(Rt,0,false); tick(); out.rivalsOnce=g.state.rivals==='hard'&&g.state.track==='desert'&&g.state.mode==='garage'; wait(380);
       aim(at(g.trackBtn3d)); tick(); press(Rt,0,true); tick(5); press(Rt,0,false); tick(); out.trackOnce=g.state.track==='mesa'&&g.state.mode==='garage';
       // jump to the floor
