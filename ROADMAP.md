@@ -16,7 +16,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Three race tracks with different lengths (v11)
 - [x] Rival difficulty choice: easy, normal, hard (v12)
 - [x] Finish times with a personal best on each track (v13)
-- [ ] Drive any car you have collected, each with its own feel
+- [x] Drive any car you have collected, each with its own feel (v14)
 - [ ] Written plan for private races: server options, monthly cost, cheating risks
 
 ## ChatGPT: design
