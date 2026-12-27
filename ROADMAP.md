@@ -1,0 +1,28 @@
+# Roadmap
+
+Goal: a multiplayer classic car racing game for players 13 and up that earns revenue fairly.
+
+## Steps
+- [ ] 1. Driving feels good on a real Quest (v7, waiting for the headset test)
+- [ ] 2. Solo races, XP, decals with boosts, free chests, saved progress (v8)
+- [ ] 3. Private races by room code, no chat. **Needs Joey: choose and pay for a server**
+- [ ] 4. Accounts and progress stored online so it cannot be faked. **Needs Joey: privacy review**
+- [ ] 5. Meta Horizon Store version with purchases: decals, paint, wheels, car packs, 7-Day Race Pass with double XP. **Needs Joey: store account and legal review**
+
+Money rules: chests are always free. Paid items show exactly what you get. Paid boosts stay out of ranked races.
+
+## Claude: gameplay
+- [ ] Curves and hills on the race road
+- [ ] Three race tracks with different lengths
+- [ ] Rival difficulty choice: easy, normal, hard
+- [ ] Lap or finish times with a personal best
+- [ ] Drive any car you have collected, each with its own feel
+- [ ] Written plan for private races: server options, monthly cost, cheating risks
+
+## ChatGPT: design
+- [ ] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
+- [ ] Free chest model and an opening animation. Edit only the `chest3d` block
+- [ ] Garage look that is obvious at first glance: lighting, wall color, floor, signs
+- [ ] Race road scenery: finish line, crowd stands, desert town, sunset
+- [ ] Easier to read decal shop and wall panel
+- [ ] Store artwork: icon and cover image, original art only
