@@ -19,29 +19,35 @@ const assert=require('node:assert/strict');
       // one race on the sprint track; returns the finish time and the clock on the last frame
       const run=gas=>{ let n=0,clock=0,label=''; g.startRace(); s.countdown=0; if(gas)key('w',true);
         while(s.mode==='drive'&&n++<12000){ s.steer=dodge(); if(s.race){ clock=s.race.time; if(n===600)label=g.dashLabel(); } g.updateDrive(1/60); }
-        if(gas)key('w',false); s.steer=0; return {time:s.lastTime,newBest:s.newBest,best:s.best.sprint,clock,label}; };
+        if(gas)key('w',false); s.steer=0; return {time:s.lastTime,newBest:s.newBest,best:s.best.kustom.sprint,clock,label}; };
       g.doTrack('sprint');
-      out.noBestAtStart=s.best.sprint===undefined&&/No best time yet/.test(document.getElementById('toast').textContent);
+      out.noBestAtStart=s.best.kustom.sprint===undefined&&/No best time yet/.test(document.getElementById('toast').textContent);
       const first=run(true), slow=run(false);
       out.first=first; out.slow=slow;
       out.firstIsBest=first.newBest===true&&first.best===first.time&&first.time>900/60&&first.time<90;
       out.finishBeforeLastFrame=first.time<=first.clock+1/60+.05&&first.time>=first.clock-.1;
-      out.slowerKeepsBest=slow.time>first.time&&slow.newBest===false&&s.best.sprint===first.time;
+      out.slowerKeepsBest=slow.time>first.time&&slow.newBest===false&&s.best.kustom.sprint===first.time;
       out.dashShowsTimes=/⏱ 0:\d\d/.test(slow.label)&&/Best /.test(slow.label);
       out.buttonShowsBest=document.getElementById('trackBtn').textContent.includes('⭐ '+g.fmtTime(first.time));
       // a faster drive replaces the best
-      s.best.sprint=89.9; const quick=run(true); out.fasterReplaces=quick.newBest===true&&s.best.sprint===quick.time&&quick.time<89.9;
+      s.best.kustom.sprint=89.9; const quick=run(true); out.fasterReplaces=quick.newBest===true&&s.best.kustom.sprint===quick.time&&quick.time<89.9;
       // leaving early never records a time
-      const before=s.best.sprint; g.startRace(); s.countdown=0; for(let i=0;i<200;i++)g.updateDrive(1/60); g.handleAction({type:'exitDrive'});
-      out.quitNoTime=s.best.sprint===before&&s.mode==='garage';
+      const before=s.best.kustom.sprint; g.startRace(); s.countdown=0; for(let i=0;i<200;i++)g.updateDrive(1/60); g.handleAction({type:'exitDrive'});
+      out.quitNoTime=s.best.kustom.sprint===before&&s.mode==='garage';
       out.fmt=[g.fmtTime(0),g.fmtTime(9.94),g.fmtTime(65.25),g.fmtTime(600)].join(' ');
-      g.saveGame(); out.saved=JSON.parse(localStorage.getItem(g.SAVE_KEY)).best.sprint===s.best.sprint;
+      g.saveGame(); out.saved=JSON.parse(localStorage.getItem(g.SAVE_KEY)).best.kustom.sprint===s.best.kustom.sprint;
       // a hand-edited save with impossible times is ignored on load
-      const d=JSON.parse(localStorage.getItem(g.SAVE_KEY)); d.best={sprint:1,desert:100.04,mesa:'fast',bogus:5};
+      const d=JSON.parse(localStorage.getItem(g.SAVE_KEY));
+      d.best={kustom:{sprint:1,desert:100.04,mesa:'fast',bogus:5},sedan:{mesa:200},pickup:'x',spaceship:{sprint:30}};
       localStorage.setItem(g.SAVE_KEY,JSON.stringify(d));
       return out; });
     await page.reload(); await page.waitForFunction(()=>window.__garageVR);
     r.loaded=await page.evaluate(()=>window.__garageVR.state.best);
+    // a v13 save (one best per track) loads as the Arroyo Custom's times
+    r.oldSave=await page.evaluate(()=>{ const g=window.__garageVR,d=JSON.parse(localStorage.getItem(g.SAVE_KEY));
+      d.best={sprint:40,desert:70.2}; localStorage.setItem(g.SAVE_KEY,JSON.stringify(d)); return true; });
+    await page.reload(); await page.waitForFunction(()=>window.__garageVR);
+    r.oldSave=await page.evaluate(()=>window.__garageVR.state.best);
     console.log(JSON.stringify(r,null,1));
     assert.ok(r.noBestAtStart,'no best time before the first race');
     assert.ok(r.firstIsBest,'first finished race sets the best time');
@@ -53,7 +59,8 @@ const assert=require('node:assert/strict');
     assert.ok(r.quitNoTime,'leaving early records no time');
     assert.equal(r.fmt,'0:00.0 0:09.9 1:05.3 10:00.0');
     assert.ok(r.saved,'best time is saved');
-    assert.deepEqual(r.loaded,{desert:100},'only possible times load from a save');
+    assert.deepEqual(r.loaded,{kustom:{desert:100},sedan:{mesa:200},pickup:{},hotrod:{}},'only possible times for real cars load from a save');
+    assert.deepEqual(r.oldSave,{kustom:{sprint:40,desert:70.2},sedan:{},pickup:{},hotrod:{}},'a v13 save keeps its times on the Arroyo Custom');
     assert.deepEqual(errors,[],'no page errors');
     console.log('best-times: all checks passed');
   } finally { await browser.close(); }

@@ -80,7 +80,7 @@ const assert=require('node:assert/strict');
       out.creep=g.state.speed>0&&g.state.speed<6;
       // v9: messages and the score sit above the windshield bar and nearer than it, sharing one spot
       const clear=o=>{ g.driveCar.updateMatrixWorld(true); const e=head(),p=at(o),low=p.y-o.scale.y/2-e.y,far=e.z-p.z;
-        return o.visible&&o.parent===g.driveCar&&far>.5&&far<.765&&low/far>(1.545-1.4)/.8&&Math.abs(p.x-e.x)+o.scale.x/2<.36; };
+        return o.visible&&o.parent===g.driveHud&&far>.5&&far<.765&&low/far>(1.545-1.4)/.8&&Math.abs(p.x-e.x)+o.scale.x/2<.36; };
       wait(950); tick(); out.scoreClear=clear(g.dashText)&&!g.vrToast.visible;
       g.conesPool.slice(0,1).forEach(c=>{c.visible=true;c.userData.hit=false;c.position.set(g.state.carX,0,-1);});
       tick(3); out.coneMessage=/Cone/.test(document.getElementById('toast').textContent)&&clear(g.vrToast)&&!g.dashText.visible;
