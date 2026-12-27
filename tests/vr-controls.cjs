@@ -56,6 +56,15 @@ const assert=require('node:assert/strict');
       out.walked=h.z<6; out.solid=!inside;
       // toast is at eye height in "local" style tracking too
       out.toast=Math.abs(g.vrToast.position.y-1.45)<.01||!g.vrToast.visible;
+      // v9: stick forward always walks where you look, on either stick, even looking down past your feet
+      const walk=(yaw,pitch,src,order)=>{ session.inputSources=order; g.camera.position.set(0,1.2,0);
+        g.camera.quaternion.copy(yawQ(yaw)).multiply(new Q().setFromAxisAngle(new V(1,0,0),pitch));
+        g.rig.position.set(4.5,0,6); const a=head(),y0=g.rigYaw; src.gamepad.axes[3]=-1; src.gamepad.axes[2]=.7; tick(20);
+        src.gamepad.axes[3]=0; src.gamepad.axes[2]=0; tick(); const b=head().sub(a),w=yaw+g.rigYaw;
+        return g.rigYaw===y0&&-b.x*Math.sin(w)-b.z*Math.cos(w)>.4; };
+      out.forward=true; for(let k=0;k<8;k++)for(const p of [0,-.8,-1.5,-1.75,.6])for(const src of [L,Rt])for(const o of [[L,Rt],[Rt,L]])
+        if(!walk(k*Math.PI/4,p,src,o)){ out.forward=false; (out.forwardFails=out.forwardFails||[]).push([k,p,src.handedness]); }
+      session.inputSources=[L,Rt]; g.camera.quaternion.identity();
       // start drive while glancing 25 deg left: seat faces the road, not the glance
       g.camera.quaternion.copy(yawQ(.44)); g.startDrive(); tick(6);
       out.seatYaw=Math.abs(g.rig.rotation.y-g.driveCar.rotation.y)<1e-6; h=head();
@@ -63,6 +72,16 @@ const assert=require('node:assert/strict');
       g.camera.quaternion.identity();
       out.frozen=g.state.speed===0&&g.state.driveTime===60; tick(72*5+5);
       out.creep=g.state.speed>0&&g.state.speed<6;
+      // v9: messages and the score sit above the windshield bar and nearer than it, sharing one spot
+      const clear=o=>{ g.driveCar.updateMatrixWorld(true); const e=head(),p=at(o),low=p.y-o.scale.y/2-e.y,far=e.z-p.z;
+        return o.visible&&o.parent===g.driveCar&&far>.5&&far<.765&&low/far>(1.545-1.4)/.8&&Math.abs(p.x-e.x)+o.scale.x/2<.36; };
+      wait(950); tick(); out.scoreClear=clear(g.dashText)&&!g.vrToast.visible;
+      g.conesPool.slice(0,1).forEach(c=>{c.visible=true;c.userData.hit=false;c.position.set(g.state.carX,0,-1);});
+      tick(3); out.coneMessage=/Cone/.test(document.getElementById('toast').textContent)&&clear(g.vrToast)&&!g.dashText.visible;
+      wait(2050); tick(2); out.scoreBack=clear(g.dashText)&&!g.vrToast.visible;
+      // v9: a hard forward push that clicks the stick does not re-seat you; a clean click does
+      const seat=g.seatCalib; Rt.gamepad.axes[3]=-1; press(Rt,3,true); tick(3); out.pushNoReseat=g.seatCalib===seat;
+      press(Rt,3,false); Rt.gamepad.axes[3]=0; tick(); press(Rt,3,true); tick(6); press(Rt,3,false); out.clickReseats=g.seatCalib!==seat; tick(72*4);
       // gas with the ray resting on EXIT: keeps driving, speeds up
       wait(380); aim(at(g.exitBtn3d)); tick(); out.rayOnExit=g.vrDebug.hover==='EXIT DRIVE'; press(Rt,0,true); tick(72*3); out.gasNotExit=g.state.mode==='drive'&&g.state.speed>20; out.top=g.state.speed;
       press(Rt,0,false); press(L,0,true); tick(72*3); out.brakeStops=g.state.speed===0; press(L,0,false);

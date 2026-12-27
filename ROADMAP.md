@@ -3,7 +3,7 @@
 Goal: a multiplayer classic car racing game for players 13 and up that earns revenue fairly.
 
 ## Steps
-- [ ] 1. Driving feels good on a real Quest (v7, waiting for the headset test)
+- [ ] 1. Driving feels good on a real Quest (v8 tested by Joey Dec 27: driving, steering and colors work. v9 fixes the hidden messages and the joystick, waiting for a retest)
 - [ ] 2. Solo races, XP, decals with boosts, free chests, saved progress (v8)
 - [ ] 3. Private races by room code, no chat. **Needs Joey: choose and pay for a server**
 - [ ] 4. Accounts and progress stored online so it cannot be faked. **Needs Joey: privacy review**
