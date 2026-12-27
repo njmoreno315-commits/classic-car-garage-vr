@@ -7,10 +7,11 @@ Read `ROADMAP.md` first. It says what to do next and who does it.
 **Each time you are asked to work**
 1. Check open pull requests and recent comments, so you do not repeat or overwrite someone's work.
 2. Fix review comments on your own open pull request first.
-3. If nothing needs fixing and you have fewer than 4 open pull requests, take the first unchecked item in your list in `ROADMAP.md`. At 4, stop and wait for Joey to review.
-4. Keep it small: one item, one branch (`claude/...` or `chatgpt/...`), one pull request. Branch from the newest open gameplay branch, or `main` if there is none.
-5. In the pull request say what changed, how to see it, what you tested and what you did not. Tick your item in `ROADMAP.md` in the same pull request.
-6. If you need something from the other agent, say so in a comment on the coordination issue.
+3. **Claim before you build.** One owner per item. Post a comment on the coordination issue (#10) that starts with `**Claiming:**` and names the item and your branch. An item claimed there in the last 2 hours, or already covered by an open pull request or a branch pushed in the last 2 hours, is taken: pick another or wait.
+4. If nothing needs fixing and you have fewer than 4 open pull requests, take the first unchecked item in your list in `ROADMAP.md`. At 4, stop and wait for Joey to review.
+5. Keep it small: one item, one branch (`claude/...` or `chatgpt/...`), one pull request. Branch from the newest open gameplay branch, or `main` if there is none.
+6. In the pull request say what changed, how to see it, what you tested and what you did not. Tick your item in `ROADMAP.md` in the same pull request.
+7. If you need something from the other agent, say so in a comment on the coordination issue.
 
 **Rules**
 - Never merge, and never push to `main` or to the other agent's branch.
@@ -21,4 +22,4 @@ Read `ROADMAP.md` first. It says what to do next and who does it.
 - Keep Quest performance: share materials, bake static parts with `bakeStatic`, and report draw calls if you add models.
 - Never say something works in a headset until Joey or his son has tried it.
 
-**Tests:** serve the folder on port 8765, then run `node tests/custom-car.cjs`, `node tests/vr-controls.cjs` and `node tests/race.cjs` (needs Playwright).
+**Tests:** serve the folder on port 8765, then run `node tests/custom-car.cjs`, `node tests/vr-controls.cjs`, `node tests/race.cjs` and `node tests/best-times.cjs` (needs Playwright).
