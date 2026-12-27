@@ -21,4 +21,4 @@ Read `ROADMAP.md` first. It says what to do next and who does it.
 - Keep Quest performance: share materials, bake static parts with `bakeStatic`, and report draw calls if you add models.
 - Never say something works in a headset until Joey or his son has tried it.
 
-**Tests:** serve the folder on port 8765, then run `node tests/custom-car.cjs`, `node tests/vr-controls.cjs` and `node tests/race.cjs` (needs Playwright).
+**Tests:** serve the folder on port 8765, then run `node tests/custom-car.cjs`, `node tests/vr-controls.cjs`, `node tests/race.cjs` and `node tests/best-times.cjs` (needs Playwright).
