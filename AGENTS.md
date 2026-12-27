@@ -7,7 +7,7 @@ Read `ROADMAP.md` first. It says what to do next and who does it.
 **Each time you are asked to work**
 1. Check open pull requests and recent comments, so you do not repeat or overwrite someone's work.
 2. Fix review comments on your own open pull request first.
-3. If you have no open pull request, take the first unchecked item in your list in `ROADMAP.md`.
+3. If nothing needs fixing and you have fewer than 4 open pull requests, take the first unchecked item in your list in `ROADMAP.md`. At 4, stop and wait for Joey to review.
 4. Keep it small: one item, one branch (`claude/...` or `chatgpt/...`), one pull request. Branch from the newest open gameplay branch, or `main` if there is none.
 5. In the pull request say what changed, how to see it, what you tested and what you did not. Tick your item in `ROADMAP.md` in the same pull request.
 6. If you need something from the other agent, say so in a comment on the coordination issue.
