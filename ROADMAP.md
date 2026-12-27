@@ -12,7 +12,7 @@ Goal: a multiplayer classic car racing game for players 13 and up that earns rev
 Money rules: chests are always free. Paid items show exactly what you get. Paid boosts stay out of ranked races.
 
 ## Claude: gameplay
-- [ ] Curves and hills on the race road
+- [x] Curves and hills on the race road (v10)
 - [ ] Three race tracks with different lengths
 - [ ] Rival difficulty choice: easy, normal, hard
 - [ ] Lap or finish times with a personal best

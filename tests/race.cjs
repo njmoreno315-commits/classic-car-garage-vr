@@ -1,4 +1,4 @@
-// Race, XP, decal, chest and save checks: node tests/race.cjs (serve the repo first, see custom-car.cjs)
+// Race, road shape, XP, decal, chest and save checks: node tests/race.cjs (serve the repo first, see custom-car.cjs)
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
@@ -41,6 +41,33 @@ const assert=require('node:assert/strict');
           if(all.some(c=>Math.abs(c.x)>3.61))worst=-1; }
         s.steer=0; g.handleAction({type:'exitDrive'}); return +worst.toFixed(2); };
       out.edge=[pinned(-1,false),pinned(1,false),pinned(-1,true),pinned(1,true)]; log.push(out.edge); out.edge=out.edge.every(w=>w>=1.5);
+      // v10 curves and hills: smooth, gentle, back to level at the finish, and everything sits on the road
+      { const T=g.RACE_ROAD, step=1; let maxBend=0,maxSlope=0,jump=0,left=0,right=0,up=0,down=0,prev=null;
+        for(let m=0;m<=g.RACE_LEN;m+=step){ const t=g.sumBends(T.turns,m),h=g.sumBends(T.hills,m);
+          maxBend=Math.max(maxBend,Math.abs(t[2])); maxSlope=Math.max(maxSlope,Math.abs(h[1]));
+          if(t[2]>.002)right++; if(t[2]<-.002)left++; if(h[1]>.02)up++; if(h[1]<-.02)down++;
+          if(prev)jump=Math.max(jump,Math.abs(t[0]-prev[0]-prev[1]*step),Math.abs(h[0]-prev[2]-prev[3]*step)); prev=[t[0],t[1],h[0],h[1]]; }
+        out.roadGentle=maxBend<=.0045&&maxSlope<=.06&&jump<.01; out.roadVaried=left>80&&right>80&&up>80&&down>80;
+        out.roadLevelAtFinish=Math.abs(g.sumBends(T.hills,g.RACE_LEN)[1])<1e-9;
+        const drive=(to,steer)=>{ g.startRace(); s.countdown=0; let off=0,under=0,far=0,edge=0,n=0;
+          while(s.race&&s.race.dist<to&&n++<9000){ s.steer=steer?Math.max(-1,Math.min(1,-s.carX*.8)):0; g.updateDrive(1/60); if(!s.race)break;
+            edge=Math.max(edge,Math.abs(s.carX)); const here=g.bendAt(0); under=Math.max(under,Math.abs(here.x),Math.abs(here.y));
+            g.rivals.forEach(r=>{ const b=g.bendAt(s.race.dist-r.dist); off=Math.max(off,Math.abs(r.car.position.x-r.x-b.x),Math.abs(r.car.position.y-b.y)); });
+            g.coinsPool.filter(c=>c.visible).forEach(c=>{ const b=g.bendAt(c.position.z); off=Math.max(off,Math.abs(c.position.x-c.userData.lane-b.x),Math.abs(c.position.y-1-b.y)); });
+            far=Math.max(far,Math.abs(g.bendAt(-120).x)); }
+          s.steer=0; g.handleAction({type:'exitDrive'}); return {off,under,far,edge}; };
+        const a=drive(1490,true), b=drive(1490,false); log.push(a,b);
+        out.thingsSitOnRoad=a.off<1e-6&&a.under<.02; out.curvesShow=a.far>8;
+        out.curvePullsButNeverOffRoad=b.edge>.5&&b.edge<3.3;
+        // the drawn road surface matches the place used for cars, also between its cross rows
+        g.startRace(); s.countdown=0; while(s.race.dist<230)g.updateDrive(1/60);
+        const p=g.road.geometry.attributes.position; let gap=0;
+        for(let i=0;i<p.count;i+=2){ const z=p.getZ(i); if(z>30)continue; const q=g.bendAt(z); gap=Math.max(gap,Math.abs(p.getY(i)-.02-q.y),Math.abs((p.getX(i)+p.getX(i+1))/2-q.x)); }
+        out.roadMeshMatches=gap<1e-4; g.handleAction({type:'exitDrive'});
+        out.garageGroundBack=g.ground.visible;
+        // Drive Test stays straight and flat, also right after a race
+        g.startDrive(); s.countdown=0; for(let i=0;i<300;i++)g.updateDrive(1/60);
+        const f=g.bendAt(-150); out.driveTestStraight=f.x===0&&f.y===0&&s.carX===0&&!g.ground.visible; g.handleAction({type:'exitDrive'}); }
       // chest prizes
       const c0=s.coins; g.openChest(()=>.2); out.coins=s.coins>c0&&s.chests===0;
       g.openChest(()=>.2); out.noFreeRepeat=s.chests===0&&s.coins>c0;
@@ -60,6 +87,6 @@ const assert=require('node:assert/strict');
     await page.reload(); await page.waitForFunction(()=>window.__garageVR);
     assert.equal(await page.evaluate(()=>window.__garageVR.state.coins),0);
     assert.deepEqual(errors,[]);
-    console.log('PASS: race, rivals, XP, decals, chests, saving.');
+    console.log('PASS: race, curves and hills, rivals, XP, decals, chests, saving.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
