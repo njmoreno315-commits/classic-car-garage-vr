@@ -1,0 +1,54 @@
+// Race, XP, decal, chest and save checks: node tests/race.cjs (serve the repo first, see custom-car.cjs)
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  try{
+    const page=await browser.newPage({viewport:{width:1000,height:650}});
+    const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{ if(m.type()==='error')errors.push(m.text()); });
+    const url=process.env.GARAGE_URL||'http://127.0.0.1:8765';
+    await page.goto(url); await page.waitForFunction(()=>window.__garageVR); await page.click('#playBtn');
+    for(let i=0;i<5;i++)await page.click('#repairBtn');
+    // buy from the page shop with earned coins
+    await page.click('#shopBtn'); await page.click('[data-decal=flames]'); await page.click('#shopClose');
+    const r=await page.evaluate(()=>{
+      const g=window.__garageVR,s=g.state,out={},log=[]; g.renderer.setAnimationLoop(null);
+      out.bought=s.decal==='flames'&&s.decals.flames===3&&s.coins===80;
+      const key=(k,on)=>dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{key:k}));
+      const run=(gas,steer)=>{ // returns {place,time,overlap,maxSpeed}
+        const xp0=s.xp; let t=0,overlap=0,max=0,moved=0; g.startRace(); if(gas)key('w',true);
+        while(s.mode==='drive'&&t<200){ if(steer)s.steer=steer(g,s); g.updateDrive(1/60); t+=1/60; max=Math.max(max,s.speed);
+          if(s.race)g.rivals.forEach(r=>{ if(Math.abs(r.dist-s.race.dist)<4.4&&Math.abs(r.x-s.carX)<1.5)overlap++; });
+          for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){const a=g.rivals[i],b=g.rivals[j]; if(s.race&&Math.abs(a.dist-b.dist)<4.4&&Math.abs(a.x-b.x)<1.4)moved++;} }
+        if(gas)key('w',false); s.steer=0; return {place:s.lastPlace,xp:s.xp-xp0,t:+t.toFixed(1),max:+max.toFixed(1),overlap,rivalOverlap:moved}; };
+      // drive around whoever is ahead
+      const dodge=(g,s)=>{ const a=g.rivals.filter(r=>r.dist-s.race.dist>0&&r.dist-s.race.dist<22).sort((p,q)=>p.dist-q.dist)[0];
+        let goal=0; if(a)goal=[-2.9,0,2.9].filter(l=>Math.abs(l-a.x)>2).sort((p,q)=>Math.abs(p-s.carX)-Math.abs(q-s.carX))[0]; else goal=s.carX;
+        return Math.max(-1,Math.min(1,(goal-s.carX)*1.2)); };
+      const good=run(true,dodge),lazy=run(false,null),third=run(true,dodge); log.push(good,lazy,third);
+      out.goodWins=good.place===1||third.place===1; out.finished=s.races===3; out.skillPays=good.place<lazy.place;
+      out.noDriveThrough=[good,lazy,third].every(r=>r.overlap===0); out.rivalsApart=[good,lazy,third].every(r=>r.rivalOverlap<30);
+      out.boostUsed=s.decals.flames===0; out.chest=s.chests===1;
+      // chest prizes
+      const c0=s.coins; g.openChest(()=>.2); out.coins=s.coins>c0&&s.chests===0;
+      g.openChest(()=>.2); out.noFreeRepeat=s.chests===0&&s.coins>c0;
+      s.chests=2; g.openChest(()=>.6); out.decalPrize=s.decals.checker===3;
+      g.openChest(()=>.9); out.xp2=s.xp2===3;
+      const dbl=run(true,dodge); log.push(dbl); out.doubled=s.xp2===2&&dbl.xp%2===0&&dbl.xp>=70;
+      // leaving early gives no race reward; parking to the time limit neither
+      const x=s.xp,n=s.races; g.startRace(); s.countdown=0; for(let i=0;i<60;i++)g.updateDrive(1/60); g.handleAction({type:'exitDrive'});
+      out.quit=s.races===n&&s.xp-x===0;
+      s.coins=77; g.saveGame(); out.want=JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2]); out.log=log; return out; });
+    console.log(JSON.stringify(r,null,1));
+    for(const [k,v] of Object.entries(r))assert(v,k);
+    await page.reload(); await page.waitForFunction(()=>window.__garageVR);
+    assert.equal(await page.evaluate(()=>{const s=window.__garageVR.state;return JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2]);}),r.want,'save survives reload');
+    // a broken save must not break the game
+    await page.evaluate(()=>localStorage.setItem('ccgvr-save-1','{"v":1,"coins":"x","decal":"nope","owned":5,"repairs":-3}'));
+    await page.reload(); await page.waitForFunction(()=>window.__garageVR);
+    assert.equal(await page.evaluate(()=>window.__garageVR.state.coins),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: race, rivals, XP, decals, chests, saving.');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
