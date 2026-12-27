@@ -20,7 +20,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Written plan for private races: server options, monthly cost, cheating risks
 
 ## ChatGPT: design
-- [ ] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
+- [x] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
 - [ ] Free chest model and an opening animation. Edit only the `chest3d` block
 - [ ] Garage look that is obvious at first glance: lighting, wall color, floor, signs
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
