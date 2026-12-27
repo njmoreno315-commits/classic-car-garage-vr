@@ -72,6 +72,7 @@
     <button id="repairBtn">🔧 Repair</button>
     <button id="paintBtn" class="secondary">🎨 Paint</button>
     <button id="raceBtn" class="drive">🏆 Race</button>
+    <button id="trackBtn" class="secondary">🗺️ Track</button>
     <button id="driveBtn" class="drive">🏁 Drive Test</button>
     <button id="shopBtn" class="secondary">🏷️ Decals</button>
     <button id="chestBtn" class="hidden">🎁 Open free chest</button>
@@ -102,13 +103,13 @@
       <li>Open this page's link in the <b>Quest Browser</b>.</li>
       <li>Tap <b>Enter VR</b> below — you're in the garage!</li>
       <li>Point a controller ray at the big garage buttons and pull the <b>trigger</b> to repair, paint, collect and drive. <b>Left thumbstick</b> walks, <b>right thumbstick</b> turns, <b>point at the floor + trigger</b> jumps there, <b>B/Y</b> goes back to the start. No controllers? Hold your gaze on a button.</li>
-      <li><b>Race</b> three rivals over curves and hills for XP and coins. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
+      <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
     <div class="row">
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR BEST v10</p>
+    <p id="xrDebug">VR BEST v11</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -132,7 +133,7 @@ var REPAIRS=[
 var PAINTS=[0x5c0e1e,0x1f7a8c,0xff7b2e,0x2e9e5b,0x5b4bc4,0xffc53d,0xe94f8a,0x22242e];
 var PAINT_NAMES=["Kustom Maroon","Turquoise","Sunset Orange","Cactus Green","Grape Purple","Desert Gold","Bubblegum Pink","Midnight Black"];
 var state={coins:50,xp:0,level:1,repairs:0,paint:0,mode:"garage",driveTime:0,driveCoins:0,steer:0,carX:0,started:false,speed:0,steerAngle:0,lookYaw:0,lookPitch:0,
-  race:null,races:0,wins:0,chests:0,xp2:0,decals:{},decal:null};
+  race:null,track:"desert",races:0,wins:0,chests:0,xp2:0,decals:{},decal:null};
 /* v8 decals. Boost lasts 3 finished races, then recharges with coins.
    Everything here is earned in the game: nothing uses real money. */
 var DECALS=[
@@ -141,7 +142,27 @@ var DECALS=[
  {id:"checker",name:"Checker Dash",  icon:"🏁",cost:90, perk:"Stronger draft"},
  {id:"stars",  name:"Lucky Stars",   icon:"⭐",cost:90, perk:"Wider coin grab"}
 ];
-var BOOST_RACES=3, RACES_PER_CHEST=3, RACE_LEN=1500, /* the road itself is RACE_ROAD */ RACE_XP=[100,70,50,35], RACE_COINS=[60,40,25,15];
+var BOOST_RACES=3, RACES_PER_CHEST=3, RACE_XP=[100,70,50,35], RACE_COINS=[60,40,25,15];
+/* v11 race tracks. pay follows the length, so no track earns faster than another.
+   The car stays level at the origin and the world bends around it, so the
+   driver's seat never tilts (comfort). Each entry is [start meter, length,
+   change]: turns change heading in radians (+ is right), hills change the slope
+   (.045 = 4.5% up). Changes ease in and out. Slopes must add up to 0 at the
+   finish; tests/race.cjs checks every track for gentle curves and hills. */
+var TRACKS=[
+ {id:"sprint",name:"Cactus Sprint",icon:"🌵",len:900,pay:.6,
+  turns:[[130,180,.34],[360,180,-.38],[600,200,.36]],
+  hills:[[80,100,.03],[220,100,-.05],[400,100,.045],[560,100,-.045],[720,100,.02]]},
+ {id:"desert",name:"Desert Run",icon:"🌞",len:1500,pay:1,
+  turns:[[120,200,.36],[380,220,-.44],[680,180,.34],[920,220,.4],[1200,200,-.4]],
+  hills:[[60,120,.045],[240,120,-.09],[420,120,.045],[600,100,-.04],[740,120,.085],[900,120,-.045],[1060,100,.05],[1200,120,-.09],[1340,100,.04]]},
+ {id:"mesa",name:"Mesa Tour",icon:"⛰️",len:2400,pay:1.6,
+  turns:[[120,220,.42],[380,180,-.36],[600,180,-.34],[840,260,.52],[1160,160,-.3],[1340,160,.32],[1560,240,-.48],[1860,180,.36],[2080,200,-.38]],
+  hills:[[60,140,.05],[280,140,-.1],[480,120,.05],[660,120,.055],[860,160,-.11],[1080,120,.055],[1280,120,-.05],[1460,140,.1],[1660,120,-.05],[1840,120,.05],[2020,140,-.1],[2220,120,.05]]}
+];
+function trackById(id){ return TRACKS.filter(function(k){return k.id===id;})[0]||null; }
+function track(){ return trackById(state.track)||TRACKS[1]; }
+function trackPay(list,place){ return Math.round(list[place-1]*track().pay); }
 function decalById(id){ return DECALS.filter(function(d){return d.id===id;})[0]||null; }
 function rechargeCost(d){ return d.cost/2; }
 function boostOn(id){ return state.race&&state.decal===id&&(state.decals[id]||0)>0; }
@@ -369,7 +390,7 @@ function bakeStatic(root){
       b.src.forEach(function(c){ victims.push(c); });
     });
     victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
-  }catch(err){ if(window.console)console.warn("[VR BEST v10] bake skipped",err); }
+  }catch(err){ if(window.console)console.warn("[VR BEST v11] bake skipped",err); }
   return root;
 }
 
@@ -1425,10 +1446,11 @@ var panelTitle=flatText("🔧 GARAGE\nCONTROLS",{fs:58,bg:null,fg:"#ffc53d",scal
 panelTitle.position.set(0,1.18,.1); panel.add(panelTitle);
 var statusText=flatText("",{fs:46,bg:null,fg:"#ffe9bd",scale:.0027});
 statusText.position.set(0,.7,.1); panel.add(statusText);
-var repairBtn3d=makeButton("🔧 REPAIR","",0xe63b4e,1.95,.5); repairBtn3d.position.set(0,.12,.12); panel.add(repairBtn3d);
-var paintBtn3d=makeButton("🎨 PAINT","",0x25a7ad,1.95,.5); paintBtn3d.position.set(0,-.46,.12); panel.add(paintBtn3d);
-var raceBtn3d=makeButton("🏆 RACE","3 rivals",0x5b4bc4,1.95,.5,.0023); raceBtn3d.position.set(0,-1.04,.12); panel.add(raceBtn3d);
-var driveBtn3d=makeButton("🏁 DRIVE TEST","60 seconds!",0xff8a2e,1.95,.5,.0023); driveBtn3d.position.set(0,-1.62,.12); panel.add(driveBtn3d);
+var repairBtn3d=makeButton("🔧 REPAIR","",0xe63b4e,1.95,.42,.0023); repairBtn3d.position.set(0,.16,.12); panel.add(repairBtn3d);
+var paintBtn3d=makeButton("🎨 PAINT","",0x25a7ad,1.95,.42,.0023); paintBtn3d.position.set(0,-.31,.12); panel.add(paintBtn3d);
+var raceBtn3d=makeButton("🏆 RACE","3 rivals",0x5b4bc4,1.95,.42,.002); raceBtn3d.position.set(0,-.78,.12); panel.add(raceBtn3d);
+var trackBtn3d=makeButton("🗺️ TRACK","",0x1f7a8c,1.95,.42,.002); trackBtn3d.position.set(0,-1.25,.12); panel.add(trackBtn3d);
+var driveBtn3d=makeButton("🏁 DRIVE TEST","60 seconds!",0xff8a2e,1.95,.42,.002); driveBtn3d.position.set(0,-1.72,.12); panel.add(driveBtn3d);
 /* Raycast targets are solid meshes ONLY (button plates, swatches, car
    veils, one invisible proxy box for the starter car). Raycasting the
    whole car groups dragged in text sprites, which throw in Three.js
@@ -1443,6 +1465,7 @@ bindAction(repairBtn3d,{type:"repair"});
 bindAction(paintBtn3d,{type:"paint"});
 bindAction(driveBtn3d,{type:"drive"});
 bindAction(raceBtn3d,{type:"race"});
+bindAction(trackBtn3d,{type:"track"});
 /* v8 decal shop board + free chest: in VR they stand right and left of the
    start spot. The flat screen uses the page buttons instead. */
 var shopBoard=new THREE.Group(); shopBoard.position.set(4.7,1.75,7.3); shopBoard.rotation.y=-1.25; shopBoard.visible=false; scene.add(shopBoard);
@@ -1503,7 +1526,7 @@ function placeToast(){
   if(home===driveCar)onWindshieldBar(vrToast); else placeInFront(vrToast,2.4,.25);
   dashText.visible=state.mode==="drive"&&!vrToast.visible; /* they share the spot */
 }
-var vrDebugBoard=textSprite("VR BEST v10",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v11",{fs:44,scale:.0021});
 /* v7: fixed in the world between the panel and the swatches. Riding on the
    rig put it (and the toasts) ~1.5 m too high in "local" tracking. */
 vrDebugBoard.position.set(0,.72,4.7); vrDebugBoard.visible=false; scene.add(vrDebugBoard);
@@ -1547,12 +1570,6 @@ var jumpMarker=new THREE.Group(); jumpMarker.visible=false; scene.add(jumpMarker
 /* ---------- drive-test road (off to the side) ---------- */
 var ROAD_X=70;
 var roadGroup=new THREE.Group(); roadGroup.position.x=ROAD_X; scene.add(roadGroup);
-/* v10 curves and hills. The car stays level at the origin and the world bends
-   around it, so the driver's seat never tilts (comfort). Each entry is
-   [start meter, length, change]: turns change heading in radians (+ is right),
-   hills change the slope (.045 = 4.5% up). Changes ease in and out. */
-var RACE_ROAD={turns:[[120,200,.36],[380,220,-.44],[680,180,.34],[920,220,.4],[1200,200,-.4]],
-  hills:[[60,120,.045],[240,120,-.09],[420,120,.045],[600,100,-.04],[740,120,.085],[900,120,-.045],[1060,100,.05],[1200,120,-.09],[1340,100,.04]]};
 var TAU=Math.PI*2;
 /* [offset, slope, bend] of one list at meter s */
 function sumBends(list,s){ var p=0,k=0,b=0;
@@ -1581,9 +1598,9 @@ var road=strip([-4.5,4.5],.02,new THREE.MeshLambertMaterial({map:asphaltTex}),fu
 var desert=strip([-200,-4.45,4.45,200],0,ground.material,function(x,z){ return [x/380+.5,.5-z/380]; });
 /* the race road at meter s, seen from a car that follows it; null = straight and flat */
 function bendRoad(s){
-  var t0=[0,0,0],h0=t0; if(s!=null){ t0=sumBends(RACE_ROAD.turns,s); h0=sumBends(RACE_ROAD.hills,s); }
+  var t0=[0,0,0],h0=t0; if(s!=null){ t0=sumBends(track().turns,s); h0=sumBends(track().hills,s); }
   rowZ.forEach(function(z,i){ if(s==null){ rowX[i]=rowY[i]=rowKX[i]=rowKY[i]=0; return; }
-    var t=sumBends(RACE_ROAD.turns,s-z),h=sumBends(RACE_ROAD.hills,s-z);
+    var t=sumBends(track().turns,s-z),h=sumBends(track().hills,s-z);
     rowX[i]=t[0]-t0[0]+t0[1]*z; rowKX[i]=t[1]-t0[1]; rowY[i]=h[0]-h0[0]+h0[1]*z; rowKY[i]=h[1]-h0[1]; });
   road.userData.bend(); desert.userData.bend(); swingSky(t0[1]);
   roadMesas.forEach(function(m){ putOnRoad(m,m.userData.lx,m.userData.ly,m.position.z); });
@@ -1692,7 +1709,7 @@ var dashText=textSprite("",{fs:52,scale:.0019}); dashText.visible=false; driveCa
 dashText.material.depthTest=false; dashText.renderOrder=97;
 function drawDashText(){ dashText.userData.redraw(dashLabel()); onWindshieldBar(dashText); }
 function racePlace(){ return 1+rivals.filter(function(r){return r.dist>state.race.dist;}).length; }
-function dashLabel(){ if(state.race)return "🏆 "+racePlace()+"/4   🏁 "+Math.min(100,Math.floor(state.race.dist/RACE_LEN*100))+"%   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph";
+function dashLabel(){ if(state.race)return "🏆 "+racePlace()+"/4   🏁 "+Math.min(100,Math.floor(state.race.dist/track().len*100))+"%   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph";
   return "⏱ "+Math.ceil(Math.max(0,state.driveTime))+"s   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph  ⚙"+driveGear; }
 
 /* ---------- game logic ---------- */
@@ -1702,7 +1719,7 @@ function toast(msg,ms){ var t=$("toast"); t.textContent=msg; t.classList.add("sh
   if(renderer.xr.isPresenting){ vrToast.userData.redraw(msg); vrToast.visible=true;
     vrToastUntil=performance.now()+(ms||2200); } }
 function objective(){
-  if(state.race) return "Place "+racePlace()+" of 4 · "+Math.min(100,Math.floor(state.race.dist/RACE_LEN*100))+"% · tuck in behind a rival to draft past!";
+  if(state.race) return "Place "+racePlace()+" of 4 · "+Math.min(100,Math.floor(state.race.dist/track().len*100))+"% · tuck in behind a rival to draft past!";
   if(state.mode==="drive") return "Grab coins 🪙 Dodge cones! "+Math.ceil(state.driveTime)+"s";
   if(state.repairs<5) return "Repair "+(state.repairs+1)+"/5: "+REPAIRS[state.repairs].icon+" "+REPAIRS[state.repairs].label;
   var locked=collectibles.filter(function(e){return !e.owned;});
@@ -1719,12 +1736,14 @@ function refreshHUD(){
   $("driveBtn").textContent=state.mode==="drive"?"↩ Back to Garage":"🏁 Drive Test";
   refreshDebugBoard();
   var inDrive=state.mode==="drive";
-  $("raceBtn").classList.toggle("hidden",inDrive); $("shopBtn").classList.toggle("hidden",inDrive);
+  $("raceBtn").classList.toggle("hidden",inDrive); $("trackBtn").classList.toggle("hidden",inDrive); $("shopBtn").classList.toggle("hidden",inDrive);
   $("chestBtn").classList.toggle("hidden",inDrive||!state.chests);
   $("chestBtn").textContent="🎁 Open free chest"+(state.chests>1?" ("+state.chests+")":"");
   if(!inDrive){ refreshShop(); saveGame(); }
   statusText.userData.redraw("🪙 "+state.coins+"   ⭐ Lv "+state.level+"\nRepairs "+state.repairs+"/5"+(next?"\nNext: "+next.label:"\nAll fixed! 🎉"));
   repairBtn3d.userData.text.userData.redraw(next?("🔧 "+next.label.toUpperCase()):"✅ ALL FIXED!");
+  $("trackBtn").textContent=track().icon+" "+track().name+" · "+track().len+" m";
+  trackBtn3d.userData.text.userData.redraw(track().icon+" "+track().name.toUpperCase()+"\n"+track().len+" m · next track ▶");
   if(state.mode==="drive") drawDashText();
 }
 function addXP(n){ state.xp+=n; var lv=1+Math.floor(state.xp/100);
@@ -1773,7 +1792,7 @@ function openChest(rnd){
 /* Progress lives in this browser only. Real accounts come with the online step. */
 var SAVE_KEY="ccgvr-save-1",saveReady=false,lastSave="";
 function saveGame(){ if(!saveReady)return;
-  try{ var j=JSON.stringify({v:1,coins:state.coins,xp:state.xp,repairs:state.repairs,paint:state.paint,races:state.races,wins:state.wins,
+  try{ var j=JSON.stringify({v:1,coins:state.coins,xp:state.xp,repairs:state.repairs,paint:state.paint,track:state.track,races:state.races,wins:state.wins,
     chests:state.chests,xp2:state.xp2,decals:state.decals,decal:state.decal,owned:collectibles.map(function(e){return e.owned;})});
     if(j!==lastSave){ localStorage.setItem(SAVE_KEY,j); lastSave=j; } }catch(e){} }
 function loadGame(){
@@ -1783,6 +1802,7 @@ function loadGame(){
     state.paint=num(d.paint,PAINTS.length-1); state.races=num(d.races,1e7); state.wins=num(d.wins,1e7);
     state.chests=num(d.chests,999); state.xp2=num(d.xp2,999);
     DECALS.forEach(function(k){ if(d.decals&&d.decals[k.id]!=null)state.decals[k.id]=num(d.decals[k.id],999); });
+    if(trackById(d.track))state.track=d.track;
     if(decalById(d.decal)&&state.decals[d.decal]!=null)state.decal=d.decal;
     var n=num(d.repairs,5); while(state.repairs<n)repairVisual(REPAIRS[state.repairs++].id);
     (Array.isArray(d.owned)?d.owned:[]).forEach(function(o,i){ var e=collectibles[i]; if(o===true&&e){ e.owned=true; e.veil.visible=false;
@@ -1818,6 +1838,14 @@ function doPaint(index){
   beep(660,.12,"sine",.1); setTimeout(function(){beep(990,.16,"sine",.1)},100);
   refreshHUD();
 }
+/* pick a race track by id, or step to the next one */
+function doTrack(id){
+  if(state.mode!=="garage")return;
+  var k=id==null?TRACKS[(TRACKS.indexOf(track())+1)%TRACKS.length]:trackById(id); if(!k)return;
+  state.track=k.id;
+  toast(k.icon+" "+k.name+" · "+k.len+" m\n1st place: "+trackPay(RACE_XP,1)+" XP + "+trackPay(RACE_COINS,1)+" 🪙");
+  beep(520,.1,"sine",.1); setTimeout(function(){beep(780,.14,"sine",.1)},90); refreshHUD();
+}
 function doCollect(entry){
   if(state.mode!=="garage")return;
   if(entry.owned){ toast("🚗 "+entry.name+" — already yours!"); beep(784,.15,"triangle"); return; }
@@ -1843,7 +1871,7 @@ function startDrive(asRace){
   rivals.forEach(function(r){ r.car.visible=!!state.race; r.dist=r.start; r.x=r.tx=r.lane; r.v=0; r.car.position.set(r.x,0,-r.dist); r.car.rotation.set(0,0,0); });
   bendRoad(state.race?0:null); roadProps.forEach(function(p){ putOnRoad(p,p.userData.lx,p.userData.ly,p.position.z); }); layoutDashes();
   finishArch.visible=false; putOnRoad(startArch,0,0,-14,true); startArch.visible=true;
-  archSign.userData.redraw(state.race?"🏆 RACE 🏆":"🏁 DRIVE TEST 🏁"); $("shop").classList.add("hidden");
+  archSign.userData.redraw(state.race?track().icon+" "+track().name.toUpperCase()+" "+track().icon:"🏁 DRIVE TEST 🏁"); $("shop").classList.add("hidden");
   state.mode="drive"; state.driveTime=60; state.countdown=5; lastCount=0; exitHeld={}; state.driveCoins=0; state.carX=0; state.steer=0;
   state.speed=0; state.wasSpeed=0; state.steerAngle=0; state.lookYaw=0; state.lookPitch=0;
   startEngine();
@@ -1866,10 +1894,10 @@ function endDrive(completed){
   state.race=null; rivals.forEach(function(r){ r.car.visible=false; }); finishArch.visible=false;
   state.mode="garage"; state.coins+=state.driveCoins;
   if(race&&completed){
-    xp+=RACE_XP[place-1]; state.coins+=RACE_COINS[place-1]; state.races++; state.lastPlace=place; if(place===1)state.wins++;
+    xp+=trackPay(RACE_XP,place); state.coins+=trackPay(RACE_COINS,place); state.races++; state.lastPlace=place; if(place===1)state.wins++;
     var dbl=state.xp2>0; if(dbl){ xp*=2; state.xp2--; }
     if(state.decal&&state.decals[state.decal])state.decals[state.decal]--;
-    msg=["🥇 YOU WON!","🥈 2nd place!","🥉 3rd place!","🏁 4th place, good race!"][place-1]+"\n+"+xp+" XP"+(dbl?" (double!)":"")+"  +"+(state.driveCoins+RACE_COINS[place-1])+" 🪙";
+    msg=["🥇 YOU WON!","🥈 2nd place!","🥉 3rd place!","🏁 4th place, good race!"][place-1]+"\n+"+xp+" XP"+(dbl?" (double!)":"")+"  +"+(state.driveCoins+trackPay(RACE_COINS,place))+" 🪙";
     if(state.races%RACES_PER_CHEST===0){ state.chests++; msg+="\n🎁 You earned a free chest!"; }
   } else if(race)msg="Left the race. +"+state.driveCoins+" 🪙";
   else if(completed)xp+=30;
@@ -1891,6 +1919,7 @@ function handleAction(a){
   else if(a.type==="collect")doCollect(a.entry);
   else if(a.type==="drive")startDrive();
   else if(a.type==="race")startRace();
+  else if(a.type==="track")doTrack();
   else if(a.type==="decal")doDecal(a.id);
   else if(a.type==="chest")openChest();
   else if(a.type==="steer"){ state.steer=a.dir; setTimeout(function(){if(state.steer===a.dir)state.steer=0;},450); beep(440,.08,"sine",.07); }
@@ -1898,7 +1927,7 @@ function handleAction(a){
   else if(a.type==="exitDrive"){ if(state.mode==="drive")endDrive(); }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR BEST v10) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v11) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -1921,7 +1950,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR BEST v10] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v11] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -1932,6 +1961,7 @@ function actionLabel(a){
   if(a.type==="collect")return "COLLECT "+a.entry.name;
   if(a.type==="drive")return "DRIVE TEST";
   if(a.type==="race")return "RACE";
+  if(a.type==="track")return "TRACK (next track)";
   if(a.type==="decal")return "DECAL "+a.id;
   if(a.type==="chest")return "CHEST";
   if(a.type==="exitDrive")return "EXIT DRIVE";
@@ -1939,7 +1969,7 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR BEST v10 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v11 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
@@ -1947,7 +1977,7 @@ function refreshDebugBoard(){
   var txt=(next?"👈 Point at 🔧 "+next.label.toUpperCase()+" and pull the TRIGGER":"👈 Point at 🏆 RACE and pull the TRIGGER")+
     "\nPoint at the floor + TRIGGER = jump · Decals on your right, chest on your left"+
     "\nLeft stick walk · Right stick turn · B/Y = start spot"+
-    "\nVR BEST v10 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
+    "\nVR BEST v11 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"");
   if(txt!==vrDebugShown){ vrDebugShown=txt; vrDebugBoard.userData.redraw(txt); }
 }
@@ -1969,7 +1999,7 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):(spot?"JUMP":"miss (nothing there)");
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR BEST v10] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v11] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
   if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
   else if(spot){ jumpTo(spot); haptic(sourceFor(handedness),.35,40); }
@@ -2064,10 +2094,10 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR BEST v10] controller connected:",
+      if(window.console)console.log("[VR BEST v11] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR BEST v10] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v11] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
   var grip=renderer.xr.getControllerGrip(ci2);
@@ -2129,7 +2159,7 @@ function attachSessionInput(session){
   session.addEventListener("selectend",function(){});
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR BEST v10 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v11 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -2393,7 +2423,7 @@ function updateVRInput(dt){
     if(state.mode==="garage"){
       applyGarageStick(vrMove,vrTurnX,dt,rigYaw+localHeadYaw());
     }
-  }catch(err){ if(window.console)console.error("[VR BEST v10] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v11] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -2428,6 +2458,7 @@ addEventListener("keyup",function(e){ keys[e.key.toLowerCase()]=false; });
 $("repairBtn").addEventListener("click",doRepair);
 $("paintBtn").addEventListener("click",function(){doPaint();});
 $("raceBtn").addEventListener("click",startRace);
+$("trackBtn").addEventListener("click",function(){ doTrack(); });
 $("shopBtn").addEventListener("click",function(){ $("shop").classList.remove("hidden"); refreshShop(); });
 $("shopClose").addEventListener("click",function(){ $("shop").classList.add("hidden"); });
 $("chestBtn").addEventListener("click",function(){ openChest(); });
@@ -2444,7 +2475,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
-/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v10) ---------- */
+/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v11) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -2455,14 +2486,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR BEST v10) so a failure can be read back
+   and are logged on screen (VR BEST v11) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR BEST v10\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v11\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -2591,12 +2622,12 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR BEST v10 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v11 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v10 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v11 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
@@ -2609,7 +2640,7 @@ renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.displ
     if(rates&&session.updateTargetFrameRate&&Array.from(rates).indexOf(72)>=0)
       session.updateTargetFrameRate(72).catch(function(){}); }catch(e){}
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR BEST v10 session started · inputs: "+vrDebug.sources);
+  xrNote("VR BEST v11 session started · inputs: "+vrDebug.sources);
   if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
 renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
@@ -2632,7 +2663,7 @@ function shoveRival(r,x,dir){
   rivals.forEach(function(o){ if(o!==r&&Math.abs(o.dist-r.dist)<4.6&&(o.x-from)*dir>0&&(o.x-x)*dir<2)shoveRival(o,x+dir*2,dir); });
 }
 /* hills: every car gains a little speed going down and loses it going up */
-function hillPull(s){ return -sumBends(RACE_ROAD.hills,s)[1]*30; }
+function hillPull(s){ return -sumBends(track().hills,s)[1]*30; }
 /* v8 rivals: hold a pace, change lanes around slower cars, never drive through you */
 function updateRivals(dt,frozen){
   var race=state.race; if(frozen)return;
@@ -2664,7 +2695,7 @@ function updateRivals(dt,frozen){
     r.car.visible=dz<190&&dz>-40;
   });
   race.draft+=(draft-race.draft)*Math.min(1,dt*2);
-  putOnRoad(finishArch,0,0,race.dist-RACE_LEN,true); finishArch.visible=RACE_LEN-race.dist<200;
+  putOnRoad(finishArch,0,0,race.dist-track().len,true); finishArch.visible=track().len-race.dist<200;
 }
 function updateDrive(dt){
   /* v7: 3-2-1-GO. Time to look around, find the wheel and rev the engine.
@@ -2677,7 +2708,7 @@ function updateDrive(dt){
     else if(cnt!==lastCount){ lastCount=cnt; if(cnt<=3){ beep(523,.12,"square",.08); hapticAll(.2,40); toast(String(cnt)+"…",900); } }
   } else if(state.race)state.race.time+=dt; else state.driveTime-=dt;
   var frozen=state.countdown>0, race=state.race;
-  if(state.driveTime<=0||(race&&(race.dist>=RACE_LEN||race.time>150))){ endDrive(!race||race.dist>=RACE_LEN); return; } /* parking until time runs out earns nothing */
+  if(state.driveTime<=0||(race&&(race.dist>=track().len||race.time>track().len/10))){ endDrive(!race||race.dist>=track().len); return; } /* parking until time runs out earns nothing */
   var bonus=race?(boostOn("flames")?2.5:0)+race.draft+hillPull(race.dist):0, pickup=boostOn("bolt")?1.4:1;
   var target=state.steer;
   if(Math.abs(vrSteerX)>.15)target=Math.max(-1,Math.min(1,vrSteerX));
@@ -2714,7 +2745,7 @@ function updateDrive(dt){
   var lateral=state.steerAngle*(3.2+speed*.19)*(1-.32*ratio)*Math.min(1,speed/6); /* parked cars do not slide sideways */
   state.carX=Math.max(-edge,Math.min(edge,state.carX+lateral*dt));
   if(race){ /* a curve pulls the car to the outside, but never off the road by itself */
-    var pull=-sumBends(RACE_ROAD.turns,race.dist)[2]*speed*speed*.22, room=2.9-state.carX*(pull<0?-1:1);
+    var pull=-sumBends(track().turns,race.dist)[2]*speed*speed*.22, room=2.9-state.carX*(pull<0?-1:1);
     state.carX+=pull*Math.max(0,Math.min(1,room))*dt;
     updateRivals(dt,frozen); }
   driveCar.position.x=state.carX;
@@ -2832,7 +2863,7 @@ loadGame();
 setDriveScene(false);
 refreshHUD();
 refreshDebugBoard();
-window.__garageVR={RACE_ROAD:RACE_ROAD,RACE_LEN:RACE_LEN,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
+window.__garageVR={TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
   shopBoard:shopBoard,chest3d:chest3d,raceBtn3d:raceBtn3d,DECALS:DECALS,setPanelLayout:setPanelLayout,
   scene:scene,camera:camera,rig:rig,renderer:renderer,
   hitTargets:hitTargets,controllers:controllers,vrDebug:vrDebug,

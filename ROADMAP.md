@@ -13,7 +13,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 
 ## Claude: gameplay
 - [x] Curves and hills on the race road (v10)
-- [ ] Three race tracks with different lengths
+- [x] Three race tracks with different lengths (v11)
 - [ ] Rival difficulty choice: easy, normal, hard
 - [ ] Lap or finish times with a personal best
 - [ ] Drive any car you have collected, each with its own feel

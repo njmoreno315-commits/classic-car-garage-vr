@@ -41,14 +41,14 @@ const assert=require('node:assert/strict');
           if(all.some(c=>Math.abs(c.x)>3.61))worst=-1; }
         s.steer=0; g.handleAction({type:'exitDrive'}); return +worst.toFixed(2); };
       out.edge=[pinned(-1,false),pinned(1,false),pinned(-1,true),pinned(1,true)]; log.push(out.edge); out.edge=out.edge.every(w=>w>=1.5);
-      // v10 curves and hills: smooth, gentle, back to level at the finish, and everything sits on the road
-      { const T=g.RACE_ROAD, step=1; let maxBend=0,maxSlope=0,jump=0,left=0,right=0,up=0,down=0,prev=null;
-        for(let m=0;m<=g.RACE_LEN;m+=step){ const t=g.sumBends(T.turns,m),h=g.sumBends(T.hills,m);
+      // curves and hills on every track: smooth, gentle, back to level at the finish, and everything sits on the road
+      const shape=id=>{ g.doTrack(id); const out={}; const T=g.track(), step=1; let maxBend=0,maxSlope=0,jump=0,left=0,right=0,up=0,down=0,prev=null;
+        for(let m=0;m<=g.track().len;m+=step){ const t=g.sumBends(T.turns,m),h=g.sumBends(T.hills,m);
           maxBend=Math.max(maxBend,Math.abs(t[2])); maxSlope=Math.max(maxSlope,Math.abs(h[1]));
           if(t[2]>.002)right++; if(t[2]<-.002)left++; if(h[1]>.02)up++; if(h[1]<-.02)down++;
           if(prev)jump=Math.max(jump,Math.abs(t[0]-prev[0]-prev[1]*step),Math.abs(h[0]-prev[2]-prev[3]*step)); prev=[t[0],t[1],h[0],h[1]]; }
-        out.roadGentle=maxBend<=.0045&&maxSlope<=.06&&jump<.01; out.roadVaried=left>80&&right>80&&up>80&&down>80;
-        out.roadLevelAtFinish=Math.abs(g.sumBends(T.hills,g.RACE_LEN)[1])<1e-9;
+        out.roadGentle=maxBend<=.0045&&maxSlope<=.06&&jump<.01&&g.sumBends(T.turns,60)[0]===0&&g.sumBends(T.hills,60)[0]===0; out.roadVaried=left>80&&right>80&&up>80&&down>80;
+        out.roadLevelAtFinish=Math.abs(g.sumBends(T.hills,g.track().len)[1])<1e-9;
         const drive=(to,steer)=>{ g.startRace(); s.countdown=0; let off=0,under=0,far=0,edge=0,n=0;
           while(s.race&&s.race.dist<to&&n++<9000){ s.steer=steer?Math.max(-1,Math.min(1,-s.carX*.8)):0; g.updateDrive(1/60); if(!s.race)break;
             edge=Math.max(edge,Math.abs(s.carX)); const here=g.bendAt(0); under=Math.max(under,Math.abs(here.x),Math.abs(here.y));
@@ -56,7 +56,7 @@ const assert=require('node:assert/strict');
             g.coinsPool.filter(c=>c.visible).forEach(c=>{ const b=g.bendAt(c.position.z); off=Math.max(off,Math.abs(c.position.x-c.userData.lane-b.x),Math.abs(c.position.y-1-b.y)); });
             far=Math.max(far,Math.abs(g.bendAt(-120).x)); }
           s.steer=0; g.handleAction({type:'exitDrive'}); return {off,under,far,edge}; };
-        const a=drive(1490,true), b=drive(1490,false); log.push(a,b);
+        const a=drive(T.len-10,true), b=drive(T.len-10,false); log.push([id,a,b]);
         out.thingsSitOnRoad=a.off<1e-6&&a.under<.02; out.curvesShow=a.far>8;
         out.curvePullsButNeverOffRoad=b.edge>.5&&b.edge<3.3;
         // the drawn road surface matches the place used for cars, also between its cross rows
@@ -67,7 +67,20 @@ const assert=require('node:assert/strict');
         out.garageGroundBack=g.ground.visible;
         // Drive Test stays straight and flat, also right after a race
         g.startDrive(); s.countdown=0; for(let i=0;i<300;i++)g.updateDrive(1/60);
-        const f=g.bendAt(-150); out.driveTestStraight=f.x===0&&f.y===0&&s.carX===0&&!g.ground.visible; g.handleAction({type:'exitDrive'}); }
+        const f=g.bendAt(-150); out.driveTestStraight=f.x===0&&f.y===0&&s.carX===0&&!g.ground.visible; g.handleAction({type:'exitDrive'}); return out; };
+      out.threeTracks=g.TRACKS.length===3&&g.TRACKS.every((k,i)=>!i||k.len>=g.TRACKS[i-1].len+500);
+      g.TRACKS.forEach(k=>Object.entries(shape(k.id)).forEach(([n,ok])=>out[k.id+'_'+n]=ok));
+      // v11 track choice: the button steps through all three, not during a race, and the finish is at the track's own length
+      g.doTrack('desert'); const seen=[]; for(let i=0;i<3;i++){ g.handleAction({type:'track'}); seen.push(s.track); }
+      out.trackButton=seen.join()==='mesa,sprint,desert'; g.doTrack('nope'); out.badTrackIgnored=s.track==='desert';
+      g.startRace(); g.handleAction({type:'track'}); out.noSwitchInRace=s.track==='desert'; g.handleAction({type:'exitDrive'});
+      const per=g.TRACKS.map(k=>{ g.doTrack(k.id); s.decal=null; const c0=s.coins,n0=s.races,x=run(true,dodge),coins=s.coins-c0-s.driveCoins;
+        return {id:k.id,len:k.len,...x,coins,prize:x.xp-s.driveCoins,done:s.races===n0+1}; }); log.push(per);
+      out.tracksFinish=per.every(p=>p.done&&p.overlap===0); out.longerTakesLonger=per[0].t+10<per[1].t&&per[1].t+10<per[2].t;
+      const pays=[[100,70,50,35],[60,40,25,15]].map(l=>per.map((p,i)=>Math.round(l[p.place-1]*[.6,1,1.6][i])));
+      out.payFollowsLength=per.every((p,i)=>p.prize===pays[0][i]&&p.coins===pays[1][i])&&g.TRACKS.every(k=>Math.abs(k.pay-k.len/1500)<.01);
+      out.winnableOnEveryTrack=g.TRACKS.every(k=>{ g.doTrack(k.id); for(let i=0;i<3;i++)if(run(true,dodge).place===1)return true; return false; });
+      s.chests=1; g.doTrack('desert'); g.doDecal('flames');
       // chest prizes
       const c0=s.coins; g.openChest(()=>.2); out.coins=s.coins>c0&&s.chests===0;
       g.openChest(()=>.2); out.noFreeRepeat=s.chests===0&&s.coins>c0;
@@ -77,16 +90,19 @@ const assert=require('node:assert/strict');
       // leaving early gives no race reward; parking to the time limit neither
       const x=s.xp,n=s.races; g.startRace(); s.countdown=0; for(let i=0;i<60;i++)g.updateDrive(1/60); g.handleAction({type:'exitDrive'});
       out.quit=s.races===n&&s.xp-x===0;
-      s.coins=77; g.saveGame(); out.want=JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2]); out.log=log; return out; });
+      s.coins=77; g.doTrack('mesa'); g.saveGame(); out.want=JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2,s.track]); out.log=log; return out; });
     console.log(JSON.stringify(r,null,1));
     for(const [k,v] of Object.entries(r))assert(v,k);
     await page.reload(); await page.waitForFunction(()=>window.__garageVR);
-    assert.equal(await page.evaluate(()=>{const s=window.__garageVR.state;return JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2]);}),r.want,'save survives reload');
+    assert.equal(await page.evaluate(()=>{const s=window.__garageVR.state;return JSON.stringify([s.coins,s.xp,s.level,s.repairs,s.races,s.wins,s.decal,s.decals,s.xp2,s.track]);}),r.want,'save survives reload');
     // a broken save must not break the game
-    await page.evaluate(()=>localStorage.setItem('ccgvr-save-1','{"v":1,"coins":"x","decal":"nope","owned":5,"repairs":-3}'));
+    await page.evaluate(()=>localStorage.setItem('ccgvr-save-1','{"v":1,"coins":"x","decal":"nope","track":"nope","owned":5,"repairs":-3}'));
     await page.reload(); await page.waitForFunction(()=>window.__garageVR);
     assert.equal(await page.evaluate(()=>window.__garageVR.state.coins),0);
+    // a save from before v11 has no track, a broken one a wrong track: both get the road players know
+    assert.equal(await page.evaluate(()=>window.__garageVR.track().id),'desert');
+    await page.click('#playBtn'); await page.click('#trackBtn'); assert.match(await page.textContent('#trackBtn'),/Mesa Tour · 2400 m/);
     assert.deepEqual(errors,[]);
-    console.log('PASS: race, curves and hills, rivals, XP, decals, chests, saving.');
+    console.log('PASS: race, three tracks, curves and hills, rivals, XP, decals, chests, saving.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

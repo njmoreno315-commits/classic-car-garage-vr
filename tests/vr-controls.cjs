@@ -41,6 +41,10 @@ const assert=require('node:assert/strict');
       g.panel.position.set(-2.95,1.98,4.75); g.panel.rotation.y=.62; g.panel.scale.setScalar(1); g.scene.updateMatrixWorld(true);
       aim(at(g.repairBtn3d)); tick(); press(Rt,0,true); tick(5); press(Rt,0,false); tick();
       out.repairOnce=g.state.repairs===1;
+      // v11: the five panel buttons do not overlap, and pointing at TRACK + trigger picks the next track once
+      wait(380); const rows=g.panel.children.filter(o=>o.userData.plate).map(o=>[o.position.y,o.userData.plate.geometry.parameters.height]).sort((a,b)=>b[0]-a[0]);
+      out.panelRows=rows.length===5&&rows.every((q,i)=>!i||rows[i-1][0]-rows[i-1][1]/2-(q[0]+q[1]/2)>.03);
+      aim(at(g.trackBtn3d)); tick(); press(Rt,0,true); tick(5); press(Rt,0,false); tick(); out.trackOnce=g.state.track==='mesa'&&g.state.mode==='garage';
       // jump to the floor
       wait(380); aim(new V(1.5,.2,5.5)); tick(); out.marker=g.jumpMarker.visible;
       press(Rt,0,true); tick(2); press(Rt,0,false); tick(); h=head(); out.jump=Math.hypot(h.x-1.5,h.z-5.5)<.05;
