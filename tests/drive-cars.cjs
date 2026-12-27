@@ -58,6 +58,19 @@ const assert=require('node:assert/strict');
       step(60*6);
       out.raceInHotrod=g.driveKind==='hotrod'&&s.mode==='drive';
       g.handleAction({type:'exitDrive'});
+      // each car keeps its own best time on each track
+      const race=()=>{ g.startRace(); s.countdown=0; let n=0; key('w',true);
+        while(s.mode==='drive'&&n++<20000){ const a=g.rivals.filter(q=>q.dist-s.race.dist>-3&&q.dist-s.race.dist<22).sort((p,q)=>p.dist-q.dist)[0];
+          const goal=a?[-2.9,0,2.9].filter(l=>Math.abs(l-a.x)>2).sort((p,q)=>Math.abs(p-s.carX)-Math.abs(q-s.carX))[0]:s.carX;
+          s.steer=Math.max(-1,Math.min(1,(goal-s.carX)*1.2)); step(1); }
+        key('w',false); s.steer=0; return s.lastTime; };
+      g.doTrack('sprint'); g.selectCar('sedan'); out.noBestYet=/Sprint[^\n]*: No best time yet/i.test(toast())||/No best time yet/.test(toast());
+      const tSedan=race(); out.sedanMsg=/NEW BEST in the Skyline Sedan/.test(toast());
+      g.selectCar('pickup'); out.pickupNoBest=s.best.pickup.sprint===undefined&&/No best time yet/.test(toast());
+      const tPickup=race(); out.perCar=s.best.sedan.sprint===tSedan&&s.best.pickup.sprint===tPickup&&s.best.kustom.sprint===undefined;
+      out.buttonIsThisCar=document.getElementById('trackBtn').textContent.includes('⭐ '+g.fmtTime(tPickup));
+      g.selectCar('sedan'); out.buttonFollowsCar=document.getElementById('trackBtn').textContent.includes('⭐ '+g.fmtTime(tSedan))&&/Best /.test(toast());
+      out.times={sedan:tSedan,pickup:tPickup};
       // cannot swap cars mid-drive
       g.selectCar('sedan'); g.startDrive(false); g.selectCar('kustom'); out.noSwapMidDrive=g.driveKind==='sedan'; g.handleAction({type:'exitDrive'});
       // the choice is saved, and a save naming a car you do not own is ignored
@@ -81,7 +94,7 @@ const assert=require('node:assert/strict');
     console.log(JSON.stringify(r,null,1));
     const f=r.feel;
     for(const [k,v] of Object.entries({startKustom:1,lockedRefused:1,oneCarButton:1,collected:1,tapPicks:1,hoverSaysDrive:1,
-      raceInHotrod:1,noSwapMidDrive:1,saved:1,notOwnedIgnored:1,bogusIgnored:1,loaded:1,reloaded:1}))assert.equal(r[k],true,k);
+      raceInHotrod:1,noBestYet:1,sedanMsg:1,pickupNoBest:1,perCar:1,buttonIsThisCar:1,buttonFollowsCar:1,noSwapMidDrive:1,saved:1,notOwnedIgnored:1,bogusIgnored:1,loaded:1,reloaded:1}))assert.equal(r[k],true,k);
     assert.equal(r.cycle,'hotrod,kustom,sedan,pickup');
     for(const k of ['kustom','sedan','pickup','hotrod']){
       assert.equal(f[k].bodies,k,k+' shows only its own body');
