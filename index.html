@@ -102,13 +102,13 @@
       <li>Open this page's link in the <b>Quest Browser</b>.</li>
       <li>Tap <b>Enter VR</b> below — you're in the garage!</li>
       <li>Point a controller ray at the big garage buttons and pull the <b>trigger</b> to repair, paint, collect and drive. <b>Left thumbstick</b> walks, <b>right thumbstick</b> turns, <b>point at the floor + trigger</b> jumps there, <b>B/Y</b> goes back to the start. No controllers? Hold your gaze on a button.</li>
-      <li><b>Race</b> three rivals for XP and coins. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
+      <li><b>Race</b> three rivals over curves and hills for XP and coins. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
     <div class="row">
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR BEST v9</p>
+    <p id="xrDebug">VR BEST v10</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -141,7 +141,7 @@ var DECALS=[
  {id:"checker",name:"Checker Dash",  icon:"🏁",cost:90, perk:"Stronger draft"},
  {id:"stars",  name:"Lucky Stars",   icon:"⭐",cost:90, perk:"Wider coin grab"}
 ];
-var BOOST_RACES=3, RACES_PER_CHEST=3, RACE_LEN=1500, RACE_XP=[100,70,50,35], RACE_COINS=[60,40,25,15];
+var BOOST_RACES=3, RACES_PER_CHEST=3, RACE_LEN=1500, /* the road itself is RACE_ROAD */ RACE_XP=[100,70,50,35], RACE_COINS=[60,40,25,15];
 function decalById(id){ return DECALS.filter(function(d){return d.id===id;})[0]||null; }
 function rechargeCost(d){ return d.cost/2; }
 function boostOn(id){ return state.race&&state.decal===id&&(state.decals[id]||0)>0; }
@@ -369,7 +369,7 @@ function bakeStatic(root){
       b.src.forEach(function(c){ victims.push(c); });
     });
     victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
-  }catch(err){ if(window.console)console.warn("[VR BEST v9] bake skipped",err); }
+  }catch(err){ if(window.console)console.warn("[VR BEST v10] bake skipped",err); }
   return root;
 }
 
@@ -537,14 +537,15 @@ var posterTex=canvasTex(256,340,function(ctx,w,h){
 var ground=new THREE.Mesh(new THREE.CircleGeometry(190,48),
   new THREE.MeshLambertMaterial({map:sandTex,color:0xe4c8a2}));
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
-// distant mesas
+// distant mesas (hidden while driving: the road would run through them)
+var farMesas=new THREE.Group(); scene.add(farMesas);
 var rockMat=new THREE.MeshLambertMaterial({map:rockTex});
 var rockCapMat=new THREE.MeshLambertMaterial({color:0xc28255});
 [[-70,-95,60,16],[30,-120,90,22],[105,-70,55,13],[-120,-40,50,11],[0,-150,140,26]].forEach(function(m){
   var mesa=cylM(m[2]*.55,m[2]*.78,m[3],rockMat,9); mesa.position.set(m[0],m[3]/2,m[1]);
-  mesa.castShadow=false; mesa.rotation.y=m[0]*.01; scene.add(mesa);
+  mesa.castShadow=false; mesa.rotation.y=m[0]*.01; farMesas.add(mesa);
   var cap=cylM(m[2]*.57,m[2]*.57,1.2,rockCapMat,9); cap.position.set(m[0],m[3]+.4,m[1]);
-  cap.castShadow=false; scene.add(cap);
+  cap.castShadow=false; farMesas.add(cap);
 });
 var cactusMat=new THREE.MeshLambertMaterial({map:cactusTex});
 var desertNear=new THREE.Group(); scene.add(desertNear); /* hidden while driving */
@@ -1502,7 +1503,7 @@ function placeToast(){
   if(home===driveCar)onWindshieldBar(vrToast); else placeInFront(vrToast,2.4,.25);
   dashText.visible=state.mode==="drive"&&!vrToast.visible; /* they share the spot */
 }
-var vrDebugBoard=textSprite("VR BEST v9",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v10",{fs:44,scale:.0021});
 /* v7: fixed in the world between the panel and the swatches. Riding on the
    rig put it (and the toasts) ~1.5 m too high in "local" tracking. */
 vrDebugBoard.position.set(0,.72,4.7); vrDebugBoard.visible=false; scene.add(vrDebugBoard);
@@ -1546,19 +1547,66 @@ var jumpMarker=new THREE.Group(); jumpMarker.visible=false; scene.add(jumpMarker
 /* ---------- drive-test road (off to the side) ---------- */
 var ROAD_X=70;
 var roadGroup=new THREE.Group(); roadGroup.position.x=ROAD_X; scene.add(roadGroup);
-var road=new THREE.Mesh(new THREE.PlaneGeometry(9,240),
-  new THREE.MeshLambertMaterial({map:asphaltTex}));
-road.rotation.x=-Math.PI/2; road.position.set(0,.02,-90); road.receiveShadow=true; roadGroup.add(road);
+/* v10 curves and hills. The car stays level at the origin and the world bends
+   around it, so the driver's seat never tilts (comfort). Each entry is
+   [start meter, length, change]: turns change heading in radians (+ is right),
+   hills change the slope (.045 = 4.5% up). Changes ease in and out. */
+var RACE_ROAD={turns:[[120,200,.36],[380,220,-.44],[680,180,.34],[920,220,.4],[1200,200,-.4]],
+  hills:[[60,120,.045],[240,120,-.09],[420,120,.045],[600,100,-.04],[740,120,.085],[900,120,-.045],[1060,100,.05],[1200,120,-.09],[1340,100,.04]]};
+var TAU=Math.PI*2;
+/* [offset, slope, bend] of one list at meter s */
+function sumBends(list,s){ var p=0,k=0,b=0;
+  list.forEach(function(e){ var u=(s-e[0])/e[1]; if(u<=0)return;
+    if(u>=1){ p+=e[2]*(e[1]/2+s-e[0]-e[1]); k+=e[2]; return; }
+    p+=e[2]*e[1]*(u*u/2+(Math.cos(TAU*u)-1)/(TAU*TAU)); k+=e[2]*(u-Math.sin(TAU*u)/TAU); b+=e[2]/e[1]*(1-Math.cos(TAU*u)); });
+  return [p,k,b]; }
+/* road and desert share one set of cross rows; everything on the road reads
+   its place from the same rows, so nothing floats or sinks */
+var rowZ=[190,110]; for(var rz=30;rz>=-210;rz-=4)rowZ.push(rz);
+var rowX=rowZ.map(function(){return 0;}),rowY=rowX.slice(),rowKX=rowX.slice(),rowKY=rowX.slice();
+function strip(cols,y,material,uv){ /* cols: pairs of left and right edges */
+  var pos=[],nor=[],uvs=[],idx=[],n=cols.length;
+  rowZ.forEach(function(z,i){ cols.forEach(function(x,j){ pos.push(x,y,z); nor.push(0,1,0); var w=uv(x,z); uvs.push(w[0],w[1]);
+    if(i&&j%2){ var a=(i-1)*n+j-1,b=a+n; idx.push(a,a+1,b,b,a+1,b+1); } }); });
+  var g=new THREE.BufferGeometry(); g.setIndex(idx);
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
+  var o=new THREE.Mesh(g,material); o.frustumCulled=false; roadGroup.add(o);
+  o.userData.bend=function(){ var p=g.attributes.position,m=g.attributes.normal;
+    for(var i=0;i<rowZ.length;i++)for(var j=0;j<n;j++){ p.setXY(i*n+j,cols[j]+rowX[i],y+rowY[i]); m.setZ(i*n+j,rowKY[i]); }
+    p.needsUpdate=m.needsUpdate=true; };
+  return o; }
+var road=strip([-4.5,4.5],.02,new THREE.MeshLambertMaterial({map:asphaltTex}),function(x,z){ return [x/9+.5,(30-z)/240]; });
+var desert=strip([-200,-4.45,4.45,200],0,ground.material,function(x,z){ return [x/380+.5,.5-z/380]; });
+/* the race road at meter s, seen from a car that follows it; null = straight and flat */
+function bendRoad(s){
+  var t0=[0,0,0],h0=t0; if(s!=null){ t0=sumBends(RACE_ROAD.turns,s); h0=sumBends(RACE_ROAD.hills,s); }
+  rowZ.forEach(function(z,i){ if(s==null){ rowX[i]=rowY[i]=rowKX[i]=rowKY[i]=0; return; }
+    var t=sumBends(RACE_ROAD.turns,s-z),h=sumBends(RACE_ROAD.hills,s-z);
+    rowX[i]=t[0]-t0[0]+t0[1]*z; rowKX[i]=t[1]-t0[1]; rowY[i]=h[0]-h0[0]+h0[1]*z; rowKY[i]=h[1]-h0[1]; });
+  road.userData.bend(); desert.userData.bend(); swingSky(t0[1]);
+  roadMesas.forEach(function(m){ putOnRoad(m,m.userData.lx,m.userData.ly,m.position.z); });
+}
+var _bend={x:0,y:0,kx:0,ky:0};
+function bendAt(z){ var f=Math.max(0,Math.min(rowZ.length-3-1e-6,(30-z)/4)),i=Math.floor(f)+2,a=f%1,b=1-a;
+  _bend.x=rowX[i]*b+rowX[i+1]*a; _bend.y=rowY[i]*b+rowY[i+1]*a; _bend.kx=rowKX[i]*b+rowKX[i+1]*a; _bend.ky=rowKY[i]*b+rowKY[i+1]*a; return _bend; }
+function putOnRoad(o,x,y,z,turn){ var b=bendAt(z); o.position.set(x+b.x,y+b.y,z); if(turn)o.rotation.set(Math.atan(b.ky),-Math.atan(b.kx),0); }
+/* clouds and sun stay put in the world, so they swing past in a curve */
+var sunHome=sunDisc.position.clone();
+function swingSky(a){ var c=Math.cos(a),s=Math.sin(a),x=sunHome.x-ROAD_X,z=sunHome.z;
+  skyProps.rotation.y=sunDisc.rotation.y=a; skyProps.position.set(ROAD_X-ROAD_X*c,0,ROAD_X*s);
+  sunDisc.position.set(ROAD_X+x*c+z*s,sunHome.y,z*c-x*s); }
 var dashData=[];
 for(var di=0;di<34;di++){ dashData.push({x:0,z:8-di*7,c:0});
   [-4.3,4.3].forEach(function(x){ dashData.push({x:x,z:8-di*7,c:1}); }); }
 var dashMeshes=[0xf6efdd,0xffc53d].map(function(c){
-  var im=new THREE.InstancedMesh(new THREE.BoxGeometry(.29,.03,2.4),mat(c,.8),34);
+  var im=new THREE.InstancedMesh(new THREE.BoxGeometry(.29,.03,2.4),mat(c,.8),c===0xffc53d?68:34); im.frustumCulled=false;
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); roadGroup.add(im); return im; });
 var _dashM=new THREE.Matrix4();
 function layoutDashes(){
   var counts=[0,0];
-  dashData.forEach(function(d){ _dashM.makeTranslation(d.x,.05,d.z);
+  dashData.forEach(function(d){ var b=bendAt(d.z); _dashM.set(1,0,-b.kx,d.x+b.x, 0,1,-b.ky,.05+b.y, 0,0,1,d.z, 0,0,0,1); /* slanted to lie on the road */
     dashMeshes[d.c].setMatrixAt(counts[d.c]++,_dashM); });
   dashMeshes.forEach(function(im){ im.instanceMatrix.needsUpdate=true; });
 }
@@ -1574,9 +1622,10 @@ for(var pp=0;pp<12;pp++){ [-7.6,7.6].forEach(function(px){
 for(var sc=0;sc<22;sc++){ var scrub=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.6,0),mat(0x8a7a4a,.95));
   scrub.position.set((sc%2?1:-1)*(6+Math.random()*9),.3,4-sc*11); scrub.castShadow=true;
   roadGroup.add(scrub); roadProps.push(scrub); }
-[[-58,-130,70,18],[62,-105,55,14],[-75,-60,45,11],[80,-160,90,22]].forEach(function(m){
-  var rm=cylM(m[2]*.55,m[2]*.78,m[3],rockMat,9); rm.position.set(m[0],m[3]/2,m[1]);
-  rm.castShadow=false; roadGroup.add(rm); });
+roadProps.forEach(function(p){ p.userData.lx=p.position.x; p.userData.ly=p.position.y; });
+var roadMesas=[[-78,-130,70,18],[66,-105,55,14],[-75,-60,45,11],[100,-160,90,22]].map(function(m){ /* 5 m of base stays underground for the hills */
+  var rm=cylM(m[2]*.55,m[2]*.78,m[3]+5,rockMat,9); rm.userData.lx=m[0]; rm.userData.ly=(m[3]-5)/2; rm.position.set(m[0],rm.userData.ly,m[1]);
+  rm.castShadow=false; roadGroup.add(rm); return rm; });
 var startArch=new THREE.Group(); startArch.position.set(0,0,-14); roadGroup.add(startArch);
 [-4.8,4.8].forEach(function(x){ var post=box(.4,5,.4,0x2b2f3a,.6); post.position.set(x,2.5,0); startArch.add(post); });
 var archSign=textSprite("🏁 DRIVE TEST 🏁",{fs:72,scale:.004}); archSign.position.set(0,5.3,0); startArch.add(archSign);
@@ -1782,7 +1831,7 @@ function doCollect(entry){
    it is more convincing and saves draw calls in both modes. */
 function setDriveScene(driving){
   driveCar.visible=driving; roadGroup.visible=driving;
-  [garage,desertNear,starter,starterLabel,panel,swatches].forEach(function(o){ o.visible=!driving; });
+  [garage,ground,farMesas,desertNear,starter,starterLabel,panel,swatches].forEach(function(o){ o.visible=!driving; });
   shopBoard.visible=chest3d.visible=!driving&&panelNear;
   collectibles.forEach(function(e){ e.group.visible=!driving; e.label.visible=!driving;
     e.veil.visible=!driving&&!e.owned; });
@@ -1791,8 +1840,9 @@ function startRace(){ startDrive(true); }
 function startDrive(asRace){
   if(state.mode==="drive")return;
   state.race=asRace===true?{dist:0,time:0,draft:0,bumpAt:0}:null;
-  rivals.forEach(function(r){ r.car.visible=!!state.race; r.dist=r.start; r.x=r.tx=r.lane; r.v=0; r.car.position.set(r.x,0,-r.dist); });
-  finishArch.visible=false; startArch.position.z=-14; startArch.visible=true;
+  rivals.forEach(function(r){ r.car.visible=!!state.race; r.dist=r.start; r.x=r.tx=r.lane; r.v=0; r.car.position.set(r.x,0,-r.dist); r.car.rotation.set(0,0,0); });
+  bendRoad(state.race?0:null); roadProps.forEach(function(p){ putOnRoad(p,p.userData.lx,p.userData.ly,p.position.z); }); layoutDashes();
+  finishArch.visible=false; putOnRoad(startArch,0,0,-14,true); startArch.visible=true;
   archSign.userData.redraw(state.race?"🏆 RACE 🏆":"🏁 DRIVE TEST 🏁"); $("shop").classList.add("hidden");
   state.mode="drive"; state.driveTime=60; state.countdown=5; lastCount=0; exitHeld={}; state.driveCoins=0; state.carX=0; state.steer=0;
   state.speed=0; state.wasSpeed=0; state.steerAngle=0; state.lookYaw=0; state.lookPitch=0;
@@ -1827,7 +1877,7 @@ function endDrive(completed){
   stopEngine(); state.speed=0;
   camera.fov=62; camera.updateProjectionMatrix();
   rigYaw=0; rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0);
-  setDriveScene(false); sandTex.offset.set(0,0); wheelGrabs={}; vrWheelSteer=null; seatCalib=null;
+  setDriveScene(false); swingSky(0); sandTex.offset.set(0,0); wheelGrabs={}; vrWheelSteer=null; seatCalib=null;
   wheelGlow.visible=false; if(renderer.xr.isPresenting)spawnInGarage(false);
   steerL3d.visible=steerR3d.visible=dashText.visible=soundBtn3d.visible=exitBtn3d.visible=false;
   $("steerL").classList.add("hidden"); $("steerR").classList.add("hidden");
@@ -1848,7 +1898,7 @@ function handleAction(a){
   else if(a.type==="exitDrive"){ if(state.mode==="drive")endDrive(); }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR BEST v9) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v10) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -1871,7 +1921,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR BEST v9] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v10] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -1889,7 +1939,7 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR BEST v9 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v10 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
@@ -1897,7 +1947,7 @@ function refreshDebugBoard(){
   var txt=(next?"👈 Point at 🔧 "+next.label.toUpperCase()+" and pull the TRIGGER":"👈 Point at 🏆 RACE and pull the TRIGGER")+
     "\nPoint at the floor + TRIGGER = jump · Decals on your right, chest on your left"+
     "\nLeft stick walk · Right stick turn · B/Y = start spot"+
-    "\nVR BEST v9 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
+    "\nVR BEST v10 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"");
   if(txt!==vrDebugShown){ vrDebugShown=txt; vrDebugBoard.userData.redraw(txt); }
 }
@@ -1919,7 +1969,7 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):(spot?"JUMP":"miss (nothing there)");
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR BEST v9] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v10] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
   if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
   else if(spot){ jumpTo(spot); haptic(sourceFor(handedness),.35,40); }
@@ -2014,10 +2064,10 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR BEST v9] controller connected:",
+      if(window.console)console.log("[VR BEST v10] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR BEST v9] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v10] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
   var grip=renderer.xr.getControllerGrip(ci2);
@@ -2079,7 +2129,7 @@ function attachSessionInput(session){
   session.addEventListener("selectend",function(){});
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR BEST v9 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v10 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -2343,7 +2393,7 @@ function updateVRInput(dt){
     if(state.mode==="garage"){
       applyGarageStick(vrMove,vrTurnX,dt,rigYaw+localHeadYaw());
     }
-  }catch(err){ if(window.console)console.error("[VR BEST v9] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v10] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -2394,7 +2444,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
-/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v9) ---------- */
+/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v10) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -2405,14 +2455,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR BEST v9) so a failure can be read back
+   and are logged on screen (VR BEST v10) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR BEST v9\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v10\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -2541,12 +2591,12 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR BEST v9 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v10 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v9 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v10 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
@@ -2559,7 +2609,7 @@ renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.displ
     if(rates&&session.updateTargetFrameRate&&Array.from(rates).indexOf(72)>=0)
       session.updateTargetFrameRate(72).catch(function(){}); }catch(e){}
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR BEST v9 session started · inputs: "+vrDebug.sources);
+  xrNote("VR BEST v10 session started · inputs: "+vrDebug.sources);
   if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
 renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
@@ -2573,7 +2623,7 @@ function spawnObstacle(){
   var lane=[-2.6,0,2.6][Math.floor(Math.random()*3)];
   var pool=state.race||Math.random()<.62?coinsPool:conesPool; /* races: coins only, the rivals are the obstacles */
   for(var i=0;i<pool.length;i++){ if(!pool[i].visible){
-    pool[i].visible=true; pool[i].position.set(lane,pool===coinsPool?1.0:0,-85-Math.random()*25);
+    pool[i].visible=true; pool[i].userData.lane=lane; pool[i].position.set(lane,pool===coinsPool?1.0:0,-85-Math.random()*25);
     pool[i].userData.hit=false; if(pool===conesPool)pool[i].rotation.x=0; return; } }
 }
 /* move a rival sideways, and any rival right beside it, so nobody overlaps */
@@ -2581,13 +2631,15 @@ function shoveRival(r,x,dir){
   var from=r.x; r.x=x;
   rivals.forEach(function(o){ if(o!==r&&Math.abs(o.dist-r.dist)<4.6&&(o.x-from)*dir>0&&(o.x-x)*dir<2)shoveRival(o,x+dir*2,dir); });
 }
+/* hills: every car gains a little speed going down and loses it going up */
+function hillPull(s){ return -sumBends(RACE_ROAD.hills,s)[1]*30; }
 /* v8 rivals: hold a pace, change lanes around slower cars, never drive through you */
 function updateRivals(dt,frozen){
   var race=state.race; if(frozen)return;
-  race.dist+=state.speed*dt;
+  race.dist+=state.speed*dt; bendRoad(race.dist);
   var me={dist:race.dist,x:state.carX,v:state.speed}, all=rivals.concat([me]), draft=0;
   rivals.forEach(function(r){
-    var lead=race.dist-r.dist, pace=r.base+Math.min(state.level,12)*.2+Math.max(-3,Math.min(4,lead*.05)), block=null;
+    var lead=race.dist-r.dist, pace=r.base+Math.min(state.level,12)*.2+Math.max(-3,Math.min(4,lead*.05))+hillPull(r.dist), block=null;
     all.forEach(function(o){ var gap=o.dist-r.dist; if(o!==r&&gap>0&&gap<10&&Math.abs(o.x-r.x)<2.1&&(!block||gap<block.dist-r.dist))block=o; });
     if(block){
       var free=LANES.filter(function(l){ return Math.abs(l-r.x)>1&&Math.abs(l-r.x)<4&&!all.some(function(o){
@@ -2608,11 +2660,11 @@ function updateRivals(dt,frozen){
       state.wasSpeed=state.speed;
       if(race.time>race.bumpAt){ race.bumpAt=race.time+.8; beep(140,.18,"sawtooth",.08); hapticAll(.8,120); }
     }
-    r.car.position.set(r.x,0,race.dist-r.dist); r.car.rotation.y=-(r.tx-r.x)*.03;
+    putOnRoad(r.car,r.x,0,race.dist-r.dist,true); r.car.rotation.y-=(r.tx-r.x)*.03;
     r.car.visible=dz<190&&dz>-40;
   });
   race.draft+=(draft-race.draft)*Math.min(1,dt*2);
-  finishArch.position.z=race.dist-RACE_LEN; finishArch.visible=RACE_LEN-race.dist<200;
+  putOnRoad(finishArch,0,0,race.dist-RACE_LEN,true); finishArch.visible=RACE_LEN-race.dist<200;
 }
 function updateDrive(dt){
   /* v7: 3-2-1-GO. Time to look around, find the wheel and rev the engine.
@@ -2626,7 +2678,7 @@ function updateDrive(dt){
   } else if(state.race)state.race.time+=dt; else state.driveTime-=dt;
   var frozen=state.countdown>0, race=state.race;
   if(state.driveTime<=0||(race&&(race.dist>=RACE_LEN||race.time>150))){ endDrive(!race||race.dist>=RACE_LEN); return; } /* parking until time runs out earns nothing */
-  var bonus=race?(boostOn("flames")?2.5:0)+race.draft:0, pickup=boostOn("bolt")?1.4:1;
+  var bonus=race?(boostOn("flames")?2.5:0)+race.draft+hillPull(race.dist):0, pickup=boostOn("bolt")?1.4:1;
   var target=state.steer;
   if(Math.abs(vrSteerX)>.15)target=Math.max(-1,Math.min(1,vrSteerX));
   if(keys["arrowleft"]||keys["a"])target=-1;
@@ -2661,7 +2713,10 @@ function updateDrive(dt){
   /* speed-sensitive steering: eager at low speed, calmer flat-out */
   var lateral=state.steerAngle*(3.2+speed*.19)*(1-.32*ratio)*Math.min(1,speed/6); /* parked cars do not slide sideways */
   state.carX=Math.max(-edge,Math.min(edge,state.carX+lateral*dt));
-  if(race)updateRivals(dt,frozen);
+  if(race){ /* a curve pulls the car to the outside, but never off the road by itself */
+    var pull=-sumBends(RACE_ROAD.turns,race.dist)[2]*speed*speed*.22, room=2.9-state.carX*(pull<0?-1:1);
+    state.carX+=pull*Math.max(0,Math.min(1,room))*dt;
+    updateRivals(dt,frozen); }
   driveCar.position.x=state.carX;
   driveCar.rotation.y=-state.steerAngle*.1;
   if(presentingVR){ /* comfort: cockpit stays rock-steady around your head */
@@ -2682,11 +2737,12 @@ function updateDrive(dt){
   updateEngine(rpm*.85+ratio*.15,state.steerAngle,ratio);
   dashData.forEach(function(d){ d.z+=speed*dt; if(d.z>14)d.z-=34*7; });
   layoutDashes();
-  roadProps.forEach(function(p){ p.position.z+=speed*dt; if(p.position.z>16)p.position.z-=240; });
+  roadProps.forEach(function(p){ p.position.z+=speed*dt; if(p.position.z>16)p.position.z-=240; if(race)putOnRoad(p,p.userData.lx,p.userData.ly,p.position.z); });
   startArch.position.z+=speed*dt; if(startArch.position.z>16){ if(race)startArch.visible=false; else startArch.position.z-=246; }
+  if(race&&startArch.visible)putOnRoad(startArch,0,0,startArch.position.z,true);
   spawnTimer-=speed*dt; if(spawnTimer<=0&&!frozen){ spawnObstacle(); spawnTimer=19; } /* by distance, so stopping never piles them up */
   coinsPool.forEach(function(coin){ if(!coin.visible)return;
-    coin.position.z+=speed*dt; coin.rotation.z+=dt*4;
+    coin.position.z+=speed*dt; coin.rotation.z+=dt*4; if(race)putOnRoad(coin,coin.userData.lane,1,coin.position.z);
     if(!coin.userData.hit&&Math.abs(coin.position.z)<1.6&&Math.abs(coin.position.x-state.carX)<(boostOn("stars")?2.6:1.25)){
       coin.userData.hit=true; coin.visible=false; state.driveCoins+=5; coinSound(); hapticAll(.35,60);
       drawDashText();
@@ -2776,7 +2832,7 @@ loadGame();
 setDriveScene(false);
 refreshHUD();
 refreshDebugBoard();
-window.__garageVR={state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
+window.__garageVR={RACE_ROAD:RACE_ROAD,RACE_LEN:RACE_LEN,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
   shopBoard:shopBoard,chest3d:chest3d,raceBtn3d:raceBtn3d,DECALS:DECALS,setPanelLayout:setPanelLayout,
   scene:scene,camera:camera,rig:rig,renderer:renderer,
   hitTargets:hitTargets,controllers:controllers,vrDebug:vrDebug,
