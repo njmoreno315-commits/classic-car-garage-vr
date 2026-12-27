@@ -30,6 +30,17 @@ const assert=require('node:assert/strict');
       out.goodWins=good.place===1||third.place===1; out.finished=s.races===3; out.skillPays=good.place<lazy.place;
       out.noDriveThrough=[good,lazy,third].every(r=>r.overlap===0); out.rivalsApart=[good,lazy,third].every(r=>r.rivalOverlap<30);
       out.boostUsed=s.decals.flames===0; out.chest=s.chests===1;
+      // pinned against either road edge by an outer-lane rival, alone or three wide: nobody overlaps
+      const pinned=(side,wide)=>{ g.startRace(); s.countdown=0; let worst=9;
+        const place=(r,x,d)=>{ r.x=r.tx=x; r.dist=s.race.dist+d; r.v=r.base=20; };
+        s.race.dist=100; s.speed=s.wasSpeed=20; s.carX=side*3.6;
+        place(g.rivals[0],side*2.9,0); place(g.rivals[1],0,wide?0:80); place(g.rivals[2],-side*2.9,wide?0:120);
+        for(let i=0;i<240;i++){ s.steer=side; g.updateDrive(1/60);
+          const all=g.rivals.concat([{dist:s.race.dist,x:s.carX}]);
+          all.forEach((a,m)=>all.slice(m+1).forEach(b=>{ if(Math.abs(a.dist-b.dist)<4.4)worst=Math.min(worst,Math.abs(a.x-b.x)); }));
+          if(all.some(c=>Math.abs(c.x)>3.61))worst=-1; }
+        s.steer=0; g.handleAction({type:'exitDrive'}); return +worst.toFixed(2); };
+      out.edge=[pinned(-1,false),pinned(1,false),pinned(-1,true),pinned(1,true)]; log.push(out.edge); out.edge=out.edge.every(w=>w>=1.5);
       // chest prizes
       const c0=s.coins; g.openChest(()=>.2); out.coins=s.coins>c0&&s.chests===0;
       g.openChest(()=>.2); out.noFreeRepeat=s.chests===0&&s.coins>c0;

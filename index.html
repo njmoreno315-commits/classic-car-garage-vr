@@ -2555,6 +2555,11 @@ function spawnObstacle(){
     pool[i].visible=true; pool[i].position.set(lane,pool===coinsPool?1.0:0,-85-Math.random()*25);
     pool[i].userData.hit=false; if(pool===conesPool)pool[i].rotation.x=0; return; } }
 }
+/* move a rival sideways, and any rival right beside it, so nobody overlaps */
+function shoveRival(r,x,dir){
+  var from=r.x; r.x=x;
+  rivals.forEach(function(o){ if(o!==r&&Math.abs(o.dist-r.dist)<4.6&&(o.x-from)*dir>0&&(o.x-x)*dir<2)shoveRival(o,x+dir*2,dir); });
+}
 /* v8 rivals: hold a pace, change lanes around slower cars, never drive through you */
 function updateRivals(dt,frozen){
   var race=state.race; if(frozen)return;
@@ -2575,7 +2580,8 @@ function updateRivals(dt,frozen){
     if(dz>4&&dz<16&&Math.abs(dx)<1.3)draft=boostOn("checker")?6:3.5;
     if(Math.abs(dz)<5.4&&Math.abs(dx)<2){
       if(Math.abs(dz)<4.6){ /* side by side: slide apart */
-        var sd=dx<0?-1:1; state.carX=Math.max(-3.6,Math.min(3.6,r.x+sd*2)); state.speed*=1-.1*dt; }
+        var sd=dx<0?-1:1; state.carX=Math.max(-3.6,Math.min(3.6,r.x+sd*2)); state.speed*=1-.1*dt;
+        if(Math.abs(state.carX-r.x)<2)shoveRival(r,state.carX-sd*2,-sd); } /* you are against the road edge: the rival gives way */
       else if(dz>0){ state.speed=Math.min(state.speed,r.v*.9); r.dist=Math.max(r.dist,race.dist+4.7); }
       else r.v=Math.min(r.v,state.speed*.9);
       state.wasSpeed=state.speed;
