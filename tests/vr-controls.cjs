@@ -41,9 +41,11 @@ const assert=require('node:assert/strict');
       g.panel.position.set(-2.95,1.98,4.75); g.panel.rotation.y=.62; g.panel.scale.setScalar(1); g.scene.updateMatrixWorld(true);
       aim(at(g.repairBtn3d)); tick(); press(Rt,0,true); tick(5); press(Rt,0,false); tick();
       out.repairOnce=g.state.repairs===1;
-      // v11: the five panel buttons do not overlap, and pointing at TRACK + trigger picks the next track once
-      wait(380); const rows=g.panel.children.filter(o=>o.userData.plate).map(o=>[o.position.y,o.userData.plate.geometry.parameters.height]).sort((a,b)=>b[0]-a[0]);
-      out.panelRows=rows.length===5&&rows.every((q,i)=>!i||rows[i-1][0]-rows[i-1][1]/2-(q[0]+q[1]/2)>.03);
+      // v11/v12: the six panel buttons do not overlap and stay on the panel; pointing at TRACK or RIVALS + trigger steps it once
+      wait(380); const plates=g.panel.children.filter(o=>o.userData.plate).map(o=>({x:o.position.x,y:o.position.y,w:o.userData.plate.geometry.parameters.width,h:o.userData.plate.geometry.parameters.height}));
+      out.panelButtons=plates.length===6&&plates.every((a,i)=>Math.abs(a.x)+a.w/2<1.15&&plates.slice(i+1).every(b=>Math.abs(a.x-b.x)-(a.w+b.w)/2>.03||Math.abs(a.y-b.y)-(a.h+b.h)/2>.03));
+      out.labelsFit=[g.trackBtn3d,g.rivalsBtn3d].every(b=>b.userData.text.scale.x<=b.userData.plate.geometry.parameters.width&&b.userData.text.scale.y<=.42);
+      aim(at(g.rivalsBtn3d)); tick(); press(Rt,0,true); tick(5); press(Rt,0,false); tick(); out.rivalsOnce=g.state.rivals==='hard'&&g.state.track==='desert'&&g.state.mode==='garage'; wait(380);
       aim(at(g.trackBtn3d)); tick(); press(Rt,0,true); tick(5); press(Rt,0,false); tick(); out.trackOnce=g.state.track==='mesa'&&g.state.mode==='garage';
       // jump to the floor
       wait(380); aim(new V(1.5,.2,5.5)); tick(); out.marker=g.jumpMarker.visible;
