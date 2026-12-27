@@ -1549,10 +1549,48 @@ DECALS.concat([{id:"none"}]).forEach(function(d,i){
   b.position.set(0,.85-i*.53,.12); shopBoard.add(b); decalBtns[d.id]=b;
   bindAction(b,{type:"decal",id:d.id}); });
 var chest3d=new THREE.Group(); chest3d.position.set(-4.4,0,7.3); chest3d.rotation.y=1.25; chest3d.visible=false; scene.add(chest3d);
-(function(){ var b=box(1.1,.55,.7,0x8a4b22,.7); b.position.y=.3; chest3d.add(b);
-  var lid=cyl(.35,.35,1.1,0xa35a28,18,.7); lid.rotation.z=Math.PI/2; lid.scale.x=.7; lid.position.y=.57; chest3d.add(lid);
-  [-.42,.42].forEach(function(x){ var band=box(.09,.85,.76,0xffc53d,.4,1); band.position.set(x,.42,0); chest3d.add(band); });
-  var lock=box(.18,.22,.06,0xffc53d,.4,1); lock.position.set(0,.5,.38); chest3d.add(lock); })();
+(function(){
+  var base=new THREE.Group(),lid=new THREE.Group(); chest3d.add(base,lid);
+  function part(parent,w,h,d,color,x,y,z,metal){
+    var p=box(w,h,d,color,.7,metal); p.position.set(x,y,z); parent.add(p); return p;
+  }
+  // Open-topped wooden body, dark interior and brass edging.
+  part(base,1.12,.12,.76,0x60371f,0,.08,0);
+  [-1,1].forEach(function(side){
+    part(base,.09,.43,.76,0x99572d,side*.515,.335,0);
+    part(base,1.03,.43,.09,0x99572d,0,.335,side*.335);
+    part(base,.08,.08,.79,0xffc53d,side*.53,.55,0,1);
+    part(base,1.02,.08,.08,0xffc53d,0,.55,side*.355,1);
+  });
+  part(base,.95,.04,.59,0x34251d,0,.16,0);
+  [-.41,.41].forEach(function(x){
+    part(base,.075,.42,.035,0xffc53d,x,.33,.392,1);
+    part(base,.075,.42,.035,0xffc53d,x,.33,-.392,1);
+  });
+  // Lid rotates around its rear edge, independent of the static body.
+  lid.position.set(0,.59,-.38);
+  part(lid,1.15,.15,.78,0x99572d,0,.075,.38);
+  part(lid,1.05,.07,.60,0xb97538,0,.18,.38);
+  [-.41,.41].forEach(function(x){part(lid,.08,.045,.79,0xffc53d,x,.23,.38,1);});
+  part(lid,.19,.20,.07,0xffc53d,0,-.045,.79,1);
+  part(lid,.055,.08,.025,0x34251d,0,-.055,.835);
+  bakeStatic(base); bakeStatic(lid);
+  // Preserve the original reward function; animate only after a real chest is consumed.
+  var originalOpenChest=openChest,openedAt=-Infinity;
+  openChest=function(rnd){
+    var before=state.chests,result=originalOpenChest(rnd);
+    if(state.chests<before)openedAt=performance.now();
+    return result;
+  };
+  // One render callback on a static mesh; no extra animation loop or allocations.
+  var driver=base.children.find(function(o){return o.isMesh;});
+  if(driver)driver.onBeforeRender=function(){
+    var t=(performance.now()-openedAt)/1000;
+    var p=t<0||t>=1.65?0:t<.35?t/.35:t<1.15?1:1-(t-1.15)/.5;
+    p=Math.max(0,Math.min(1,p)); lid.rotation.x=-1.55*p*p*(3-2*p);
+    lid.updateMatrixWorld(true);
+  };
+})();
 var chestLabel=textSprite("🎁",{fs:52,scale:.0026}); chestLabel.position.y=1.35; chest3d.add(chestLabel);
 bindAction(chest3d,{type:"chest"});
 collectibles.forEach(function(e){ bindAction(e.veil,{type:"collect",entry:e}); });
