@@ -17,7 +17,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Rival difficulty choice: easy, normal, hard (v12)
 - [x] Finish times with a personal best on each track (v13)
 - [x] Drive any car you have collected, each with its own feel (v14)
-- [ ] Written plan for private races: server options, monthly cost, cheating risks
+- [x] Written plan for private races: server options, monthly cost, cheating risks ([docs/private-races-plan.md](docs/private-races-plan.md))
 
 ## ChatGPT: design
 - [ ] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
