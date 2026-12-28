@@ -21,7 +21,8 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] VR hands: glove hands on the controllers with moving fingers, tracked hands, fingertip buttons, fist on the wheel (v16)
 - [x] Look engine part 1: neon signs and tubes, wall and floor glow, a shiny floor that reflects the garage, a night mood to try with `?mood=night` (v17). The garage art itself is ChatGPT's
 - [x] Quest 3 tuning: sharper picture on Quest 3, steady frame rate on Quest 2, about 50 fewer draw calls while racing (v18). Needs a headset test on both
-- [ ] Store-ready checklist: Meta's VR checks, web app packaging, free download plus Full Game unlock
+- [x] Store-ready checklist: Meta's VR checks, web app packaging, free download plus Full Game unlock (`docs/store-checklist.md`). Has decisions for Joey
+- [ ] Pause the race and hide the hands when the headset menu opens, and say "Meta Quest" instead of "Oculus" (both from the store checklist)
 - [x] Written plan for private races: server options, monthly cost, cheating risks ([docs/private-races-plan.md](docs/private-races-plan.md))
 
 ## ChatGPT: design
