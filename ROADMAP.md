@@ -23,10 +23,10 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Quest 3 tuning: sharper picture on Quest 3, steady frame rate on Quest 2, about 50 fewer draw calls while racing (v18). Needs a headset test on both
 - [x] Store-ready checklist: Meta's VR checks, web app packaging, free download plus Full Game unlock (`docs/store-checklist.md`). Has decisions for Joey
 - [ ] Pause the race and hide the hands when the headset menu opens, and say "Meta Quest" instead of "Oculus" (both from the store checklist)
-- [ ] Written plan for private races: server options, monthly cost, cheating risks
+- [x] Written plan for private races: server options, monthly cost, cheating risks ([docs/private-races-plan.md](docs/private-races-plan.md))
 
 ## ChatGPT: design
-- [ ] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
+- [x] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
 - [x] Free chest model and an opening animation. Edit only the `chest3d` block
 - [ ] Garage look that is obvious at first glance: lighting, wall color, floor, signs
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
