@@ -18,6 +18,9 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Fix Joey's v11 headset report: no drift, parked cars, full gas stays full speed (v15)
 - [x] Finish times with a personal best on each track (v13)
 - [x] Drive any car you have collected, each with its own feel (v14)
+- [x] VR hands: glove hands on the controllers with moving fingers, tracked hands, fingertip buttons, fist on the wheel (v16)
+- [ ] Quest 3 tuning: sharper picture on Quest 3, steady frame rate on Quest 2
+- [ ] Store-ready checklist: Meta's VR checks, web app packaging, free download plus Full Game unlock
 - [ ] Written plan for private races: server options, monthly cost, cheating risks
 
 ## ChatGPT: design

@@ -112,7 +112,7 @@
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR BEST v15</p>
+    <p id="xrDebug">VR BEST v16</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -412,7 +412,7 @@ function bakeStatic(root){
       b.src.forEach(function(c){ victims.push(c); });
     });
     victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
-  }catch(err){ if(window.console)console.warn("[VR BEST v15] bake skipped",err); }
+  }catch(err){ if(window.console)console.warn("[VR BEST v16] bake skipped",err); }
   return root;
 }
 
@@ -1598,7 +1598,7 @@ function placeToast(){
   if(home===driveHud)onWindshieldBar(vrToast); else placeInFront(vrToast,2.4,.25);
   dashText.visible=state.mode==="drive"&&!vrToast.visible; /* they share the spot */
 }
-var vrDebugBoard=textSprite("VR BEST v15",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v16",{fs:44,scale:.0021});
 /* v7: fixed in the world between the panel and the swatches. Riding on the
    rig put it (and the toasts) ~1.5 m too high in "local" tracking. */
 vrDebugBoard.position.set(0,.72,4.7); vrDebugBoard.visible=false; scene.add(vrDebugBoard);
@@ -2087,7 +2087,7 @@ function handleAction(a){
   else if(a.type==="exitDrive"){ if(state.mode==="drive")endDrive(); }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR BEST v15) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v16) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -2110,7 +2110,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR BEST v15] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v16] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -2130,7 +2130,7 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR BEST v15 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v16 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
@@ -2138,7 +2138,7 @@ function refreshDebugBoard(){
   var txt=(next?"👈 Point at 🔧 "+next.label.toUpperCase()+" and pull the TRIGGER":"👈 Point at 🏆 RACE and pull the TRIGGER")+
     "\nPoint at the floor + TRIGGER = jump · Decals on your right, chest on your left"+
     "\nLeft stick walk · Right stick turn · B/Y = start spot"+
-    "\nVR BEST v15 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
+    "\nVR BEST v16 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
     "\nHands off the sticks, this should say 0: "+stickText()+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"");
   if(txt!==vrDebugShown){ vrDebugShown=txt; vrDebugBoard.userData.redraw(txt); }
@@ -2167,7 +2167,7 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):(spot?"JUMP":"miss (nothing there)");
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR BEST v15] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v16] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
   if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
   else if(spot){ jumpTo(spot); haptic(sourceFor(handedness),.35,40); }
@@ -2262,19 +2262,13 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR BEST v15] controller connected:",
+      if(window.console)console.log("[VR BEST v16] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR BEST v15] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v16] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
-  var grip=renderer.xr.getControllerGrip(ci2);
-  var handle=new THREE.Mesh(new THREE.CylinderGeometry(.021,.026,.13,10),
-    new THREE.MeshStandardMaterial({color:0x2b2f3a,roughness:.5}));
-  handle.rotation.x=1.1; grip.add(handle);
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.011,8,20),
-    new THREE.MeshStandardMaterial({color:0xffc53d,roughness:.35,emissive:0xcc8a00,emissiveIntensity:.5}));
-  ring.position.set(0,.045,-.03); grip.add(ring);
+  var grip=renderer.xr.getControllerGrip(ci2); /* v16: the glove hands below replace the old handle-and-ring stand-in */
   rig.add(grip); grips.push(grip);
 }
 var rayVisuals=[];
@@ -2327,7 +2321,7 @@ function attachSessionInput(session){
   session.addEventListener("selectend",function(){});
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR BEST v15 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v16 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -2472,13 +2466,14 @@ function updateWheelGrab(sources){
   mount.updateMatrixWorld(true);
   var sum=0,n=0,live={},near={};
   for(var i=0;i<sources.length;i++){
-    var src=sources[i],gp=src.gamepad; if(!gp)continue;
+    var src=sources[i],gp=src.gamepad; if(!gp&&!src.hand)continue;
     var hand=src.handedness||("src"+i);
     var wp=gripWorld(src); if(!wp)continue;
     var lp=mount.worldToLocal(wp);
     var close=Math.sqrt(lp.x*lp.x+lp.y*lp.y)<.42&&Math.abs(lp.z)<.32;
     if(close){ near[hand]=true; if(!wheelNear[hand])haptic(src,.25,25); }
-    if(!(gp.buttons&&gp.buttons[1]&&gp.buttons[1].pressed))continue;
+    var squeeze=!!(gp&&gp.buttons&&gp.buttons[1]&&gp.buttons[1].pressed), fist=!!(src.hand&&handFist[hand==="left"?0:1]);
+    if(!squeeze&&!fist)continue; /* v16: with hand tracking, a closed fist holds the wheel */
     var ang=Math.atan2(lp.y,lp.x), g=wheelGrabs[hand];
     if(!g){
       if(close){
@@ -2495,6 +2490,149 @@ function updateWheelGrab(sources){
   wheelGlow.visible=n>0||Object.keys(near).length>0;
   wheelGlow.material.color.setHex(n?0x8dff6a:0xffc53d);
 }
+/* ---- v16 hands ----
+   Original racing-glove hands, built here from simple shapes: no controller
+   model and no outside files. One instanced mesh holds every finger bone of
+   both hands and one holds every joint, so both hands cost 2 draw calls.
+   - Holding controllers: the hand follows the controller's grip pose, and the
+     fingers follow what they touch: index on the trigger, the other three on
+     the grip, the thumb on the stick and buttons.
+   - Controllers put down: the headset's hand tracking gives the 25 joints of
+     each hand. A fingertip pokes the 3D buttons, a closed fist grabs the
+     steering wheel, and a pinch presses whatever the ray points at. */
+var HAND_JOINTS=["wrist","thumb-metacarpal","thumb-phalanx-proximal","thumb-phalanx-distal","thumb-tip"];
+["index-finger","middle-finger","ring-finger","pinky-finger"].forEach(function(f){
+  ["metacarpal","phalanx-proximal","phalanx-intermediate","phalanx-distal","tip"].forEach(function(j){ HAND_JOINTS.push(f+"-"+j); }); });
+/* [from joint, to joint, radius in m]: thumb, then each finger, then the palm webbing */
+var HAND_BONES=[[0,1,.017],[1,2,.0125],[2,3,.011],[3,4,.0095]];
+for(var hf=0;hf<4;hf++){ var hb=5+hf*5;
+  HAND_BONES.push([0,hb,.017],[hb,hb+1,.016],[hb+1,hb+2,.0105],[hb+2,hb+3,.0095],[hb+3,hb+4,.0085]);
+  if(hf<3)HAND_BONES.push([hb+1,hb+6,.0135],[hb,hb+5,.016]); }
+HAND_BONES.push([1,6,.013],[2,6,.011]); /* the web between thumb and index */
+var HAND_TIPS=[4,9,14,19,24];
+/* a joint ball is as fat as the fattest bone that meets it, so the glove has no lumps */
+var JOINT_R=HAND_JOINTS.map(function(n,j){ var r=.008; HAND_BONES.forEach(function(b){ if(b[0]===j||b[1]===j)r=Math.max(r,b[2]); }); return r; });
+JOINT_R[0]=.024; /* the cuff */
+var gloveMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.58,metalness:.06});
+var handBones=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,10,1,true),gloveMat,HAND_BONES.length*2);
+var handBalls=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),gloveMat,HAND_JOINTS.length*2);
+(function(){ var dark=new THREE.Color(0x2a2e38),trim=new THREE.Color(0xff8a2e),knuckle=new THREE.Color(0x3b404d);
+  for(var s=0;s<2;s++){
+    HAND_BONES.forEach(function(b,i){ handBones.setColorAt(s*HAND_BONES.length+i,dark); });
+    HAND_JOINTS.forEach(function(n,j){ handBalls.setColorAt(s*HAND_JOINTS.length+j,
+      (j===0||HAND_TIPS.indexOf(j)>=0)?trim:(/proximal$/.test(n)?knuckle:dark)); });
+  } })();
+[handBones,handBalls].forEach(function(m){ m.frustumCulled=false; m.visible=false; m.castShadow=false; m.renderOrder=2; rig.add(m); });
+var handPts=[[],[]],handOn=[false,false],handMode=["",""],handFist=[false,false],handScale=[1,1],pokeLatch=[false,false];
+for(var hs=0;hs<2;hs++)for(var hj=0;hj<25;hj++)handPts[hs].push(new THREE.Vector3());
+/* Controller pose, right hand, in the grip space (WebXR: -Z runs up the handle
+   toward the thumb, +X is about "to the right"). The fingers wrap around the
+   handle in the X-Y plane: knuckles in front (-Y), wrist behind (+Y, +Z). The left
+   hand is the mirror image. HAND_GRIP_FIX nudges the whole hand if the
+   headset test shows it sits off the controller. */
+var HAND_GRIP_FIX={pos:new THREE.Vector3(0,0,0),rotX:0};
+var FINGER_Z=[-.031,-.011,.009,.027],FINGER_K=[1,1.07,1,.8],FINGER_BEND=[80,95,60];
+var _hv=new THREE.Vector3(),_hq=new THREE.Quaternion(),_hq2=new THREE.Quaternion(),_hm=new THREE.Matrix4(),
+  _hs=new THREE.Vector3(),_hd=new THREE.Vector3(),_hup=new THREE.Vector3(0,1,0),_hzero=new THREE.Matrix4().makeScale(0,0,0),
+  _hx=new THREE.Vector3(1,0,0);
+function curlFinger(P,base,z,k,curl){
+  P[base].set(.036,.048,.03+z*.6); /* metacarpal joint, between the wrist and the knuckle */
+  var x=.031,y=-.012,ang=0,L=[.042*k,.025*k,.021*k];
+  P[base+1].set(x,y,z);
+  for(var i=0;i<3;i++){ ang-=curl*FINGER_BEND[i]*Math.PI/180; x+=Math.sin(ang)*L[i]; y-=Math.cos(ang)*L[i]; P[base+2+i].set(x,y,z); }
+}
+var THUMB_REST=[[.026,.056,.0],[.012,.026,-.044],[0,-.004,-.053],[-.008,-.03,-.056]];
+/* curls: index 0 = pointing, ~.45 = resting on the trigger, 1 = pulled;
+   grip 0..1 for the other three; thumbDown true when it rests on the stick or a button */
+function controllerHandPose(P,left,index,grip,thumbDown){
+  P[0].set(.035,.078,.055); /* wrist: behind the fist and down the handle, toward the forearm */
+  var lift=thumbDown?0:.5, c=P[1];
+  THUMB_REST.forEach(function(t,i){ var p=P[1+i]; p.set(t[0],t[1],t[2]);
+    if(i&&lift){ var dy=p.y-THUMB_REST[0][1],dz=p.z-THUMB_REST[0][2];
+      p.y=THUMB_REST[0][1]+dy*Math.cos(lift)-dz*Math.sin(lift); p.z=THUMB_REST[0][2]+dy*Math.sin(lift)+dz*Math.cos(lift); } });
+  for(var f=0;f<4;f++)curlFinger(P,5+f*5,FINGER_Z[f],FINGER_K[f],f?.25+.75*grip:index);
+  if(left)for(var j=0;j<25;j++)P[j].x=-P[j].x;
+  return P;
+}
+function fingerInputs(gp){
+  var b=(gp&&gp.buttons)||[],val=function(i){ return b[i]?(b[i].value||(b[i].pressed?1:0)):0; },
+    touched=function(i){ return !!(b[i]&&(b[i].touched||b[i].pressed)); };
+  var trig=val(0), onTrig=b[0]&&b[0].touched!==undefined?touched(0):trig>.02;
+  /* no touch sensor reported: rest the finger on the trigger rather than point */
+  var index=onTrig||trig>.02?.45+.5*trig:(b[0]&&b[0].touched===false?.05:.45);
+  var thumb=[3,4,5,6].some(touched)||!b.length;
+  return {index:index,grip:val(1),thumbDown:thumb};
+}
+function trackedHandPose(src,frame,ref,P){
+  if(!src.hand||!frame||!frame.getJointPose)return false;
+  for(var j=0;j<25;j++){ var space=src.hand.get?src.hand.get(HAND_JOINTS[j]):src.hand[HAND_JOINTS[j]];
+    var jp=space&&frame.getJointPose(space,ref); if(!jp)return false;
+    var t=jp.transform.position; P[j].set(t.x,t.y,t.z); }
+  return true;
+}
+function handFistClosed(P,was){ /* fingertips near the middle of the palm */
+  _hv.copy(P[0]).add(P[11]).multiplyScalar(.5);
+  var d=(P[9].distanceTo(_hv)+P[14].distanceTo(_hv)+P[19].distanceTo(_hv)+P[24].distanceTo(_hv))/4/handScaleOf(P);
+  return was?d<.075:d<.058;
+}
+function handScaleOf(P){ return Math.max(.75,Math.min(1.25,P[0].distanceTo(P[11])/.1)); } /* wrist to middle knuckle: the same open or closed */
+function shownInWorld(o){ for(;o;o=o.parent)if(!o.visible)return false; return true; }
+/* a fingertip that touches the front of a 3D button presses it, once, until it is pulled back */
+function pokeButtons(s,P,hand){
+  rig.updateMatrixWorld(); var tip=rig.localToWorld(_hv.copy(P[9])), touching=null;
+  for(var i=0;i<interactives.length&&!touching;i++){ var b=interactives[i],plate=b.userData.plate;
+    if(!plate||!shownInWorld(b))continue;
+    plate.updateMatrixWorld(); var lp=plate.worldToLocal(tip.clone()),gp=plate.geometry.parameters;
+    if(Math.abs(lp.x)<gp.width/2+.01&&Math.abs(lp.y)<gp.height/2+.01&&lp.z<gp.depth/2+.012&&lp.z>-gp.depth/2)touching=b; }
+  if(touching&&!pokeLatch[s]){ pokeLatch[s]=true;
+    var key="poke-"+hand,now=performance.now();
+    if(!(lastPressAt[key]&&now-lastPressAt[key]<350)){ lastPressAt[key]=now;
+      vrDebug.lastPress=actionLabel(touching.userData.action); vrDebug.lastVia="fingertip"; refreshDebugBoard();
+      flashRoot(touching); beep(880,.05,"square",.06); handleAction(touching.userData.action); } }
+  else if(!touching)pokeLatch[s]=false;
+  return !!touching;
+}
+function updateHands(sources){
+  var frame=renderer.xr.getFrame(),ref=renderer.xr.getReferenceSpace(),seen=[false,false];
+  for(var i=0;i<sources.length;i++){
+    var src=sources[i],s=src.handedness==="left"?0:(src.handedness==="right"?1:-1); if(s<0||seen[s])continue;
+    var P=handPts[s],ok=false;
+    try{
+      if(src.hand){ ok=trackedHandPose(src,frame,ref,P);
+        if(ok){ handMode[s]="tracked"; handScale[s]=handScaleOf(P); handFist[s]=handFistClosed(P,handFist[s]); pokeButtons(s,P,src.handedness); } }
+      else if(src.gamepad&&src.gripSpace&&frame){
+        var pose=frame.getPose(src.gripSpace,ref);
+        if(pose){ var f=fingerInputs(src.gamepad),grabbed=!!wheelGrabs[src.handedness];
+          controllerHandPose(P,s===0,grabbed?1:f.index,grabbed?1:f.grip,f.thumbDown);
+          var t=pose.transform.position,q=pose.transform.orientation; _hq.set(q.x,q.y,q.z,q.w);
+          if(HAND_GRIP_FIX.rotX)_hq.multiply(_hq2.setFromAxisAngle(_hx,HAND_GRIP_FIX.rotX));
+          for(var j=0;j<25;j++)P[j].add(HAND_GRIP_FIX.pos).applyQuaternion(_hq).add(_hs.set(t.x,t.y,t.z));
+          handMode[s]="controller"; handScale[s]=1; handFist[s]=false; ok=true; }
+      }
+    }catch(e){ ok=false; }
+    if(ok)seen[s]=true;
+  }
+  for(var s2=0;s2<2;s2++){ handOn[s2]=seen[s2]; if(!seen[s2]){ handMode[s2]=""; handFist[s2]=false; pokeLatch[s2]=false; } }
+  drawHands();
+}
+function drawHands(){
+  var any=handOn[0]||handOn[1];
+  handBones.visible=handBalls.visible=any; if(!any)return;
+  for(var s=0;s<2;s++){ var P=handPts[s],on=handOn[s],k=handScale[s];
+    for(var j=0;j<25;j++){ var r=JOINT_R[j]*k;
+      if(on){ _hs.set(r,r,r); _hm.compose(P[j],_hq.identity(),_hs); }
+      handBalls.setMatrixAt(s*25+j,on?_hm:_hzero); }
+    for(var b=0;b<HAND_BONES.length;b++){ var bone=HAND_BONES[b],idx=s*HAND_BONES.length+b;
+      if(!on){ handBones.setMatrixAt(idx,_hzero); continue; }
+      var a=P[bone[0]],c=P[bone[1]]; _hd.subVectors(c,a); var len=_hd.length();
+      if(len<1e-5){ handBones.setMatrixAt(idx,_hzero); continue; }
+      _hq.setFromUnitVectors(_hup,_hd.multiplyScalar(1/len));
+      _hs.set(bone[2]*k,len,bone[2]*k); _hv.addVectors(a,c).multiplyScalar(.5);
+      _hm.compose(_hv,_hq,_hs); handBones.setMatrixAt(idx,_hm); }
+  }
+  handBones.instanceMatrix.needsUpdate=true; handBalls.instanceMatrix.needsUpdate=true;
+}
+function hideHands(){ handOn=[false,false]; handBones.visible=handBalls.visible=false; }
 /* ---- v6 driver seat ----
    v5 parked the rig at x=+0.38 — the PASSENGER seat — and ignored how
    tall the player is, so standing kids had their head in the roof. Now,
@@ -2539,7 +2677,7 @@ function updateVRInput(dt){
   if(vrToast.visible&&(!presenting||performance.now()>vrToastUntil)){ vrToast.visible=false; placeToast(); }
   if(!presenting){
     rayVisuals.forEach(function(v){ v.group.visible=false; });
-    applyHover(new Set()); gazeRing.material.opacity=0; jumpMarker.visible=false;
+    applyHover(new Set()); gazeRing.material.opacity=0; jumpMarker.visible=false; hideHands();
     return;
   }
   try{
@@ -2553,6 +2691,7 @@ function updateVRInput(dt){
     if(desc!==vrDebug.sources){ vrDebug.sources=desc; refreshDebugBoard(); }
     pollSources(sources,sourceRay);
     if(state.mode==="drive")updateWheelGrab(sources); else { wheelGrabs={}; vrWheelSteer=null; }
+    updateHands(sources);
     var roots=new Set(),controllerOnTarget=false,hasPointer=false;
     rayVisuals.forEach(function(v){ v.group.visible=false; v.cursor.visible=false; });
     jumpMarker.visible=false;
@@ -2609,7 +2748,7 @@ function updateVRInput(dt){
     if(state.mode==="garage"){
       applyGarageStick(vrMove,vrTurnX,dt,rigYaw+localHeadYaw());
     }
-  }catch(err){ if(window.console)console.error("[VR BEST v15] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v16] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -2663,7 +2802,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
-/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v15) ---------- */
+/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v16) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -2674,14 +2813,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR BEST v15) so a failure can be read back
+   and are logged on screen (VR BEST v16) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR BEST v15\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v16\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -2802,6 +2941,8 @@ function enterVR(){
   /* Start attempt 1 synchronously inside this tap (before audio or any
      other work) so the session request carries the user gesture. */
   var started=tryEnterVR([
+    /* v16: ask for hand tracking. It is optional, so a headset without it still starts */
+    {label:"requestSession with optional \"hand-tracking\"",init:{optionalFeatures:["hand-tracking"]}},
     {label:"bare requestSession(\"immersive-vr\") — zero options"},
     {label:"requestSession with optional \"local\" only",init:{optionalFeatures:["local"]}},
     {label:"requestSession with optional \"local-floor\" only",init:{optionalFeatures:["local-floor"]}}
@@ -2810,12 +2951,12 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR BEST v15 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v16 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v15 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v16 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
@@ -2828,7 +2969,7 @@ renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.displ
     if(rates&&session.updateTargetFrameRate&&Array.from(rates).indexOf(72)>=0)
       session.updateTargetFrameRate(72).catch(function(){}); }catch(e){}
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR BEST v15 session started · inputs: "+vrDebug.sources);
+  xrNote("VR BEST v16 session started · inputs: "+vrDebug.sources);
   if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
 renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
@@ -3060,7 +3201,7 @@ useDriveCar(state.car);
 setDriveScene(false);
 refreshHUD();
 refreshDebugBoard();
-window.__garageVR={CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
+window.__garageVR={updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
   get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
   shopBoard:shopBoard,chest3d:chest3d,raceBtn3d:raceBtn3d,DECALS:DECALS,setPanelLayout:setPanelLayout,
   scene:scene,camera:camera,rig:rig,renderer:renderer,
