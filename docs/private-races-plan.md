@@ -114,13 +114,16 @@ Each step would be one small pull request, as AGENTS.md says.
 
 Rough size: steps 1 and 2 are each about as big as the v11 three-track update.
 
-## 8. Decisions for Joey
+## 8. Joey's decisions (Dec 28, 2026)
 
-1. Which server option: **A (recommended)**, B, C, D, E or F.
-2. Is the room limit 4 players (recommended), or 6?
-3. Should private races pay coins later, once accounts exist? Version one: XP only.
-4. Is "ghost" cars first (no bumping between humans) OK?
-5. When to create the Cloudflare account: only when step 3 is reached.
+1. Server: **option A**, Cloudflare Workers + Durable Objects.
+2. Room limit: **4 players** to start.
+3. Prizes: **XP only** in version one. Coins may come later, once secure accounts exist, and need their own approval.
+4. **Ghost cars first**: no bumping between human cars.
+5. The Cloudflare account is created **only when step 3 is reached**, starting on the free plan.
+
+These approve the design only. Paid services, going live, collecting player data and creating accounts each still need
+Joey's approval. Building starts with local testing, in separate pull requests.
 
 ## Sources (checked Dec 28, 2026)
 
