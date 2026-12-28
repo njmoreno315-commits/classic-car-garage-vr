@@ -1960,16 +1960,33 @@ function useDriveCar(kind){
 }
 /* ---- v8 decal art (original shapes, no logos) on the hood and doors ---- */
 var DECAL_ART={
-  flames:function(c,w,h){ var g=c.createLinearGradient(0,0,w,0); g.addColorStop(0,"#ffe14d"); g.addColorStop(.5,"#ff8a2e"); g.addColorStop(1,"#e0262e");
-    c.fillStyle=g; c.beginPath(); c.moveTo(8,h*.5); c.quadraticCurveTo(w*.12,h*.05,w*.42,h*.2); c.quadraticCurveTo(w*.6,h*.26,w*.8,h*.08);
-    c.quadraticCurveTo(w*.7,h*.34,w*.52,h*.4); c.quadraticCurveTo(w*.78,h*.44,w*.98,h*.36); c.quadraticCurveTo(w*.84,h*.58,w*.54,h*.6);
-    c.quadraticCurveTo(w*.7,h*.7,w*.84,h*.92); c.quadraticCurveTo(w*.6,h*.76,w*.4,h*.8); c.quadraticCurveTo(w*.12,h*.95,8,h*.5); c.fill(); },
-  bolt:function(c,w,h){ c.beginPath(); [[.02,.62],[.44,.16],[.4,.44],[.62,.4],[.56,.2],[.98,.42],[.54,.86],[.58,.58],[.36,.62],[.42,.84]].forEach(function(p,i){
-    c[i?"lineTo":"moveTo"](p[0]*w,p[1]*h); }); c.closePath(); c.fillStyle="#ffd23d"; c.fill(); c.lineWidth=6; c.strokeStyle="#1b2a4a"; c.stroke(); },
-  checker:function(c,w,h){ var n=h/4; for(var y=0;y<4;y++)for(var x=0;x*n<w;x++){ c.globalAlpha=1-Math.max(0,x*n/w-.35); c.fillStyle=(x+y)%2?"#15171c":"#fff8ec"; c.fillRect(x*n,y*n,n,n); } },
-  stars:function(c,w,h){ [[.16,.5,.4],[.46,.38,.3],[.7,.6,.24],[.9,.42,.17]].forEach(function(st,k){ c.beginPath();
-    for(var i=0;i<10;i++){ var a=-Math.PI/2+i*Math.PI/5,r=st[2]*h*(i%2?.42:1); c[i?"lineTo":"moveTo"](st[0]*w+Math.cos(a)*r,st[1]*h+Math.sin(a)*r); }
-    c.closePath(); c.fillStyle=k%2?"#7fe3e0":"#ffd23d"; c.fill(); c.lineWidth=4; c.strokeStyle="#2b1206"; c.stroke(); }); }
+  flames:function(c,w,h){
+    c.save(); c.scale(w/384,h/128); c.lineJoin="round";
+    var g=c.createLinearGradient(0,0,0,128); g.addColorStop(0,"#fff2a3"); g.addColorStop(.42,"#ffb32c"); g.addColorStop(1,"#d83224");
+    c.beginPath(); c.moveTo(12,64); c.bezierCurveTo(38,10,92,9,148,32); c.bezierCurveTo(200,53,235,12,315,13); c.bezierCurveTo(280,29,270,45,250,51); c.bezierCurveTo(300,55,330,35,372,44); c.bezierCurveTo(333,65,315,72,270,76); c.bezierCurveTo(307,85,326,101,350,113); c.bezierCurveTo(270,112,231,83,193,89); c.bezierCurveTo(108,126,44,116,12,64); c.closePath();
+    c.fillStyle=g; c.fill(); c.strokeStyle="#401c24"; c.lineWidth=7; c.stroke(); c.strokeStyle="#fff0b0"; c.lineWidth=2; c.stroke();
+    c.beginPath(); c.moveTo(37,64); c.bezierCurveTo(78,32,110,45,150,56); c.bezierCurveTo(189,67,219,50,253,42); c.bezierCurveTo(216,74,170,78,134,82); c.bezierCurveTo(90,96,60,88,37,64); c.fillStyle="#fff5c7"; c.fill(); c.restore();
+  },
+  bolt:function(c,w,h){
+    c.save(); c.scale(w/384,h/128); c.lineJoin="round";
+    var g=c.createLinearGradient(0,0,0,128); g.addColorStop(0,"#fff6a5"); g.addColorStop(.5,"#ffd23d"); g.addColorStop(1,"#f38b21");
+    c.beginPath(); [[12,78],[155,13],[143,48],[231,37],[217,12],[372,49],[220,115],[231,78],[145,88],[156,112]].forEach(function(p,i){c[i?"lineTo":"moveTo"](p[0],p[1]);}); c.closePath();
+    c.fillStyle=g; c.fill(); c.strokeStyle="#142d49"; c.lineWidth=8; c.stroke(); c.strokeStyle="#bdefff"; c.lineWidth=2; c.stroke();
+    c.beginPath(); c.moveTo(35,76); c.lineTo(132,34); c.lineTo(120,59); c.lineTo(207,48); c.strokeStyle="#fffbe1"; c.lineWidth=4; c.stroke(); c.restore();
+  },
+  checker:function(c,w,h){
+    c.save(); c.scale(w/384,h/128); c.beginPath(); c.moveTo(10,15); c.lineTo(374,33); c.lineTo(346,108); c.lineTo(10,113); c.closePath(); c.clip();
+    for(var y=0;y<4;y++)for(var x=0;x<12;x++){c.fillStyle=(x+y)%2?"#172534":"#fff4dc"; c.fillRect(x*32,y*32,32,32);}
+    c.restore(); c.save(); c.scale(w/384,h/128); c.beginPath(); c.moveTo(10,15); c.lineTo(374,33); c.lineTo(346,108); c.lineTo(10,113); c.closePath(); c.strokeStyle="#dca64d"; c.lineWidth=5; c.stroke(); c.restore();
+  },
+  stars:function(c,w,h){
+    c.save(); c.scale(w/384,h/128); c.lineJoin="round";
+    c.beginPath(); c.moveTo(12,96); c.bezierCurveTo(115,115,190,12,370,30); c.strokeStyle="#174659"; c.lineWidth=12; c.stroke(); c.strokeStyle="#71d8d6"; c.lineWidth=5; c.stroke();
+    [[68,65,42],[167,47,31],[252,73,25],[333,44,20]].forEach(function(st,k){
+      c.beginPath(); for(var i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5,r=st[2]*(i%2?.45:1); c[i?"lineTo":"moveTo"](st[0]+Math.cos(a)*r,st[1]+Math.sin(a)*r);} c.closePath();
+      c.fillStyle=k%2?"#b9fff4":"#ffd45b"; c.fill(); c.strokeStyle="#253047"; c.lineWidth=5; c.stroke(); c.strokeStyle="#fff6d9"; c.lineWidth=1.5; c.stroke();
+    }); c.restore();
+  }
 };
 var decalMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
 function makeDecalGroup(car,p){
