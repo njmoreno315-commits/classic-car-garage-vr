@@ -112,7 +112,7 @@
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR BEST v16</p>
+    <p id="xrDebug">VR BEST v17</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -284,6 +284,7 @@ $("scene").appendChild(renderer.domElement);
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87c5e8);
 scene.fog=new THREE.Fog(0xeec9a0,60,185);
+var skyDome=null;
 (function(){ /* gradient desert sky with a warm horizon band */
   var cv=document.createElement("canvas"); cv.width=32; cv.height=512;
   var ctx=cv.getContext("2d"), g=ctx.createLinearGradient(0,0,0,512);
@@ -294,10 +295,11 @@ scene.fog=new THREE.Fog(0xeec9a0,60,185);
   var tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
   var dome=new THREE.Mesh(new THREE.SphereGeometry(315,28,18),
     new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,fog:false,depthWrite:false}));
-  dome.renderOrder=-10; scene.add(dome);
+  dome.renderOrder=-10; scene.add(dome); skyDome=dome;
 })();
 try{ var pmrem=new THREE.PMREMGenerator(renderer);
   scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),.04).texture; }catch(e){}
+var studioEnv=scene.environment; /* v17: the generic studio picture; night mood swaps in the garage's own */
 var camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.03,340);
 camera.position.set(0,1.65,0);
 var rig=new THREE.Group(); rig.position.set(0,0,8.2); rig.add(camera); scene.add(rig);
@@ -314,8 +316,11 @@ sun.shadow.camera.left=-15; sun.shadow.camera.right=15; sun.shadow.camera.top=15
 sun.shadow.camera.near=4; sun.shadow.camera.far=75;
 sun.shadow.bias=-0.0004; sun.shadow.normalBias=.025;
 scene.add(sun); scene.add(sun.target); sun.target.position.set(0,0,-2);
-scene.add(new THREE.HemisphereLight(0xcfe6ff,0xc98a5a,.78));
+var hemiLight=new THREE.HemisphereLight(0xcfe6ff,0xc98a5a,.78); scene.add(hemiLight);
 var garageLight=new THREE.PointLight(0xffd9a0,34,24,1.5); garageLight.position.set(0,4.5,-1.5); scene.add(garageLight);
+/* v17: a spotlight over the turntable; off in the day mood, the star of the night mood. No shadow, so no extra pass */
+var showSpot=new THREE.SpotLight(0xfff1dc,0,12,.42,.6,1.2); showSpot.position.set(.6,5.5,.2); showSpot.target.position.set(0,.6,-1.6);
+showSpot.visible=false; scene.add(showSpot); scene.add(showSpot.target);
 
 /* ---------- helpers ---------- */
 var _matCache={};
@@ -412,7 +417,7 @@ function bakeStatic(root){
       b.src.forEach(function(c){ victims.push(c); });
     });
     victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
-  }catch(err){ if(window.console)console.warn("[VR BEST v16] bake skipped",err); }
+  }catch(err){ if(window.console)console.warn("[VR BEST v17] bake skipped",err); }
   return root;
 }
 
@@ -622,12 +627,127 @@ for(var ci=0;ci<7;ci++){ var cloud=new THREE.Group();
   cloud.position.set(-70+ci*22,26+Math.random()*9,-95-Math.random()*30); skyProps.add(cloud); }
 bakeStatic(skyProps);
 
+/* ---- v17 look engine ----
+   Building blocks that make the scene look good while a Quest holds 72 fps.
+   No screen-wide glow pass and no live mirror: both would draw the whole
+   scene again every frame. Instead:
+   - neonSign(): glowing tube letters, the soft halo painted into the same
+     picture, on one additive plane (1 draw call). Optional dark board behind.
+   - neonTube(): a glowing tube along any path, with a halo tube around it.
+   - glowPool(): a soft circle of colored light spilled on a wall or floor.
+   - neonFloorGlow(): the sign's light smeared on a shiny floor below it.
+   - shinyFloor(): turns a floor polished; reflections come from one picture
+     of the room taken at load (captureRoom), not from a second render.
+   Anything made here flickers on once when the game starts, like real neon. */
+var LOOK={signs:[],start:null,flickerOn:true};
+function mixHex(c,to,t){ var a=new THREE.Color(c),b=new THREE.Color(to); return "#"+a.lerp(b,t).getHexString(); }
+function neonCanvas(text,color,fs,font){
+  var cv=document.createElement("canvas"),ctx=cv.getContext("2d"),f="900 "+fs+"px "+(font||"Trebuchet MS, sans-serif");
+  ctx.font=f; var lines=String(text).split("\n"),tw=0;
+  lines.forEach(function(l){ tw=Math.max(tw,ctx.measureText(l).width); });
+  var pad=Math.ceil(fs*.7),lh=fs*1.12;
+  cv.width=Math.ceil(tw+pad*2); cv.height=Math.ceil(lh*lines.length+pad*2);
+  ctx.font=f; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.lineJoin="round"; ctx.lineCap="round";
+  var draw=function(fn){ lines.forEach(function(l,i){ fn(l,cv.width/2,pad+lh*(i+.5)); }); };
+  var hex=new THREE.Color(color).getStyle();
+  ctx.shadowColor=hex; ctx.shadowBlur=fs*.55; ctx.globalAlpha=.5; ctx.fillStyle=hex;   /* wide halo */
+  draw(function(l,x,y){ ctx.fillText(l,x,y); });
+  ctx.globalAlpha=1; ctx.shadowBlur=fs*.16; ctx.lineWidth=fs*.1; ctx.strokeStyle=hex; /* the glass tube */
+  draw(function(l,x,y){ ctx.strokeText(l,x,y); });
+  ctx.shadowBlur=0; ctx.lineWidth=fs*.035; ctx.strokeStyle=mixHex(color,0xffffff,.78);  /* white-hot middle */
+  draw(function(l,x,y){ ctx.strokeText(l,x,y); });
+  return cv;
+}
+function glowMat(tex,opacity){ return new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:opacity==null?1:opacity,
+  depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}); } /* front side only: a two-sided see-through plane costs two draws */
+function canvasTexOf(cv){ var t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t; }
+/* opts: height (m, default .6), board (true = dark backing board), fs, font, flicker (default true) */
+function neonSign(text,color,opts){
+  opts=opts||{}; var cv=neonCanvas(text,color,opts.fs||110,opts.font), h=opts.height||.6, w=h*cv.width/cv.height;
+  var g=new THREE.Group(), plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),glowMat(canvasTexOf(cv)));
+  plane.renderOrder=4; plane.userData.noBake=true; plane.position.z=.03; g.add(plane);
+  if(opts.board){ var bw=w*.86,bh=h*.8;
+    var board=new THREE.Mesh(new THREE.BoxGeometry(bw,bh,.05),new THREE.MeshStandardMaterial({color:0x101218,roughness:.5,metalness:.2}));
+    g.add(board); }
+  g.userData.neon={plane:plane,canvas:cv,color:color,width:w,height:h,base:1};
+  LOOK.signs.push({mat:plane.material,base:1,flicker:opts.flicker!==false,seed:LOOK.signs.length*1.7});
+  return g;
+}
+/* a glowing tube along points (Vector3 list); radius in m; closed joins the ends into a loop */
+function neonTube(points,color,radius,closed){
+  radius=radius||.018; var curve=new THREE.CatmullRomCurve3(points,!!closed), seg=Math.max(8,points.length*10), g=new THREE.Group();
+  var core=new THREE.Mesh(new THREE.TubeGeometry(curve,seg,radius,8,!!closed),
+    new THREE.MeshBasicMaterial({color:new THREE.Color(mixHex(color,0xffffff,.55)),toneMapped:false,fog:false}));
+  var haloMat=new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  var halo=new THREE.Mesh(new THREE.TubeGeometry(curve,seg,radius*3.2,8,!!closed),haloMat);
+  core.userData.noBake=halo.userData.noBake=true; halo.renderOrder=4; g.add(core); g.add(halo);
+  LOOK.signs.push({mat:haloMat,base:.28,flicker:true,seed:LOOK.signs.length*1.7,core:core.material,coreColor:core.material.color.clone()});
+  return g;
+}
+var glowPoolTex=null;
+function glowPool(color,w,h,opacity){
+  if(!glowPoolTex)glowPoolTex=canvasTexOf((function(){ var cv=document.createElement("canvas"); cv.width=cv.height=128;
+    var ctx=cv.getContext("2d"),gr=ctx.createRadialGradient(64,64,0,64,64,64);
+    gr.addColorStop(0,"rgba(255,255,255,1)"); gr.addColorStop(.4,"rgba(255,255,255,.45)"); gr.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=gr; ctx.fillRect(0,0,128,128); return cv; })());
+  var m=glowMat(glowPoolTex,opacity==null?.35:opacity); m.color.set(color);
+  var p=new THREE.Mesh(new THREE.PlaneGeometry(w,h||w),m); p.userData.noBake=true; p.renderOrder=3;
+  LOOK.signs.push({mat:m,base:m.opacity,flicker:true,seed:LOOK.signs.length*1.7});
+  return p;
+}
+/* the sign's colors smeared down a shiny floor toward the viewer, like a wet-look reflection */
+function neonFloorGlow(sign,length,opacity){
+  var n=sign.userData.neon,src=n.canvas,cv=document.createElement("canvas"),ctx=cv.getContext("2d");
+  cv.width=Math.max(8,Math.round(src.width/2)); cv.height=Math.max(8,Math.round(src.height));
+  ctx.filter="blur("+Math.round(cv.width/40)+"px)";
+  ctx.save(); ctx.translate(0,cv.height); ctx.scale(1,-1); ctx.drawImage(src,0,0,cv.width,cv.height); ctx.restore();
+  ctx.filter="none"; ctx.globalCompositeOperation="destination-in";
+  var gr=ctx.createLinearGradient(0,0,0,cv.height); gr.addColorStop(0,"rgba(0,0,0,.9)"); gr.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=gr; ctx.fillRect(0,0,cv.width,cv.height);
+  var m=glowMat(canvasTexOf(cv),opacity==null?.42:opacity);
+  var p=new THREE.Mesh(new THREE.PlaneGeometry(n.width*.95,length||n.height*2.2),m);
+  p.rotation.x=-Math.PI/2; p.userData.noBake=true; p.renderOrder=3;
+  p.geometry.translate(0,-(length||n.height*2.2)/2,0); /* starts at the wall, runs out toward the viewer */
+  LOOK.signs.push({mat:m,base:m.opacity,flicker:true,seed:LOOK.signs.length*1.7});
+  return p;
+}
+/* polished floor: physically shaded, reflecting the room picture from captureRoom() */
+var LOOK_SHINY=[];
+function shinyFloor(material,roughness){
+  var m=new THREE.MeshStandardMaterial({map:material.map||null,color:material.color?material.color.clone():0xffffff,
+    roughness:roughness==null?.3:roughness,metalness:0});
+  m.envMapIntensity=1.25; LOOK_SHINY.push(m); return m;
+}
+var roomEnv=null;
+/* one picture of the garage in every direction, taken once; reused by every shiny floor */
+function captureRoom(at){
+  try{ var pm=new THREE.PMREMGenerator(renderer);
+    var envWas=scene.environment,intWas=scene.environmentIntensity;
+    if(typeof studioEnv!=="undefined"&&studioEnv&&envWas===roomEnv){ scene.environment=studioEnv; if(typeof MOODS!=="undefined")scene.environmentIntensity=MOODS[mood].env; }
+    var rt=pm.fromScene(scene,.02,.1,120,{size:256,position:at||new THREE.Vector3(0,1.6,-2.5)});
+    var old=roomEnv; roomEnv=rt.texture; LOOK_SHINY.forEach(function(m){ m.envMap=roomEnv; m.needsUpdate=true; }); pm.dispose();
+    scene.environment=envWas===old&&old?roomEnv:envWas; scene.environmentIntensity=intWas; if(old)old.dispose();
+    return true; }catch(e){ if(window.console)console.warn("[VR BEST v17] room capture skipped",e); return false; }
+}
+/* neon flickers on once, about a second after the game starts, then holds steady with a faint hum */
+function updateLook(t){
+  if(LOOK.start==null)LOOK.start=t;
+  var age=t-LOOK.start;
+  for(var i=0;i<LOOK.signs.length;i++){ var s=LOOK.signs[i],k=1;
+    if(s.flicker&&LOOK.flickerOn&&age<1.6){ var ph=age*13+s.seed; k=age<.25?0:(Math.sin(ph)*Math.sin(ph*2.3)>.15||age>1.2?1:.15); }
+    else k=.97+.03*Math.sin(t*2.1+s.seed);
+    s.mat.opacity=s.base*k;
+    if(s.core)s.core.color.copy(s.coreColor).multiplyScalar(k<.5?.25:1);
+  }
+}
+
 /* ---------- garage building ---------- */
 var garage=new THREE.Group(); scene.add(garage);
 var wallC=0xf0d9b8, trimC=0x8e1f2f;
 var floor=new THREE.Mesh(new THREE.BoxGeometry(17,.18,13),
   new THREE.MeshLambertMaterial({map:concreteTex}));
 floor.position.set(0,.09,-2.5); floor.receiveShadow=true; garage.add(floor);
+floor.material=shinyFloor(floor.material,.32); /* v17: polished; reflects the room picture from captureRoom() */
 var wallMat=new THREE.MeshLambertMaterial({map:wallTex});
 var backWall=new THREE.Mesh(new THREE.BoxGeometry(17,5.6,.35),wallMat);
 backWall.position.set(0,2.8,-8.6); backWall.receiveShadow=true; garage.add(backWall);
@@ -757,6 +877,16 @@ garage.traverse(function(o){ if(o.isMesh)o.castShadow=false; });
   var tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
   var plat=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.8,.22,36),new THREE.MeshLambertMaterial({map:tex}));
   plat.position.set(0,.28,-1.6); plat.receiveShadow=true; plat.castShadow=true; garage.add(plat); })();
+/* v17 look engine sample: one sign, its light on the wall and floor, a ring round the turntable.
+   ChatGPT owns the garage art: restyle, move or remove these freely. */
+var lookSample=new THREE.Group(); lookSample.name="lookSample"; garage.add(lookSample);
+(function(){
+  var s=neonSign("CLASSICS","#ff7a1a",{height:.85}); s.position.set(-4.4,4.82,-8.4); lookSample.add(s);
+  var pool=glowPool("#ff7a1a",5.2,2.1,.3); pool.position.set(-4.4,4.82,-8.41); lookSample.add(pool);
+  var fl=neonFloorGlow(s,3.2,.36); fl.position.set(-4.4,.19,-8.38); lookSample.add(fl);
+  var ring=[]; for(var i=0;i<48;i++){ var a=i/48*Math.PI*2; ring.push(new THREE.Vector3(Math.cos(a)*3.9,.2,-1.6+Math.sin(a)*3.9)); }
+  lookSample.add(neonTube(ring,"#ff2e55",.022,true));
+})();
 bakeStatic(garage); bakeStatic(desertNear);
 
 /* ---------- car builder (original stylized classics) ----------
@@ -1598,7 +1728,7 @@ function placeToast(){
   if(home===driveHud)onWindshieldBar(vrToast); else placeInFront(vrToast,2.4,.25);
   dashText.visible=state.mode==="drive"&&!vrToast.visible; /* they share the spot */
 }
-var vrDebugBoard=textSprite("VR BEST v16",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v17",{fs:44,scale:.0021});
 /* v7: fixed in the world between the panel and the swatches. Riding on the
    rig put it (and the toasts) ~1.5 m too high in "local" tracking. */
 vrDebugBoard.position.set(0,.72,4.7); vrDebugBoard.visible=false; scene.add(vrDebugBoard);
@@ -2025,6 +2155,7 @@ function startDrive(asRace){
   bendRoad(state.race?0:null); roadProps.forEach(function(p){ putOnRoad(p,p.userData.lx,p.userData.ly,p.position.z); }); layoutDashes();
   finishArch.visible=false; putOnRoad(startArch,0,0,-14,true); startArch.visible=true;
   archSign.userData.redraw(state.race?track().icon+" "+track().name.toUpperCase()+" "+track().icon:"🏁 DRIVE TEST 🏁"); $("shop").classList.add("hidden");
+  driveLight(true); /* v17: the night mood is for the garage; the road stays in daylight */
   state.mode="drive"; state.driveTime=60; state.countdown=5; lastCount=0; exitHeld={}; state.driveCoins=0; state.carX=0; state.steer=0;
   state.speed=0; state.wasSpeed=0; state.steerAngle=0; state.lookYaw=0; state.lookPitch=0;
   startEngine();
@@ -2045,6 +2176,7 @@ function endDrive(completed){
   completed=completed===true;
   var race=state.race, place=race?racePlace():0, msg="🏁 Drive done! +"+state.driveCoins+" 🪙", xp=state.driveCoins;
   state.race=null; rivals.forEach(function(r){ r.car.visible=false; }); finishArch.visible=false;
+  driveLight(false);
   state.mode="garage"; state.coins+=state.driveCoins;
   if(race&&completed){
     xp+=racePay(RACE_XP,place); state.coins+=racePay(RACE_COINS,place); state.races++; state.lastPlace=place; if(place===1)state.wins++;
@@ -2087,7 +2219,7 @@ function handleAction(a){
   else if(a.type==="exitDrive"){ if(state.mode==="drive")endDrive(); }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR BEST v16) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v17) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -2110,7 +2242,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR BEST v16] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v17] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -2130,7 +2262,7 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR BEST v16 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v17 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
@@ -2138,7 +2270,7 @@ function refreshDebugBoard(){
   var txt=(next?"👈 Point at 🔧 "+next.label.toUpperCase()+" and pull the TRIGGER":"👈 Point at 🏆 RACE and pull the TRIGGER")+
     "\nPoint at the floor + TRIGGER = jump · Decals on your right, chest on your left"+
     "\nLeft stick walk · Right stick turn · B/Y = start spot"+
-    "\nVR BEST v16 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
+    "\nVR BEST v17 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
     "\nHands off the sticks, this should say 0: "+stickText()+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"");
   if(txt!==vrDebugShown){ vrDebugShown=txt; vrDebugBoard.userData.redraw(txt); }
@@ -2167,7 +2299,7 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):(spot?"JUMP":"miss (nothing there)");
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR BEST v16] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v17] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
   if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
   else if(spot){ jumpTo(spot); haptic(sourceFor(handedness),.35,40); }
@@ -2262,10 +2394,10 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR BEST v16] controller connected:",
+      if(window.console)console.log("[VR BEST v17] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR BEST v16] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v17] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
   var grip=renderer.xr.getControllerGrip(ci2); /* v16: the glove hands below replace the old handle-and-ring stand-in */
@@ -2321,7 +2453,7 @@ function attachSessionInput(session){
   session.addEventListener("selectend",function(){});
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR BEST v16 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v17 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -2748,7 +2880,7 @@ function updateVRInput(dt){
     if(state.mode==="garage"){
       applyGarageStick(vrMove,vrTurnX,dt,rigYaw+localHeadYaw());
     }
-  }catch(err){ if(window.console)console.error("[VR BEST v16] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v17] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -2802,7 +2934,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
-/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v16) ---------- */
+/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v17) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -2813,14 +2945,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR BEST v16) so a failure can be read back
+   and are logged on screen (VR BEST v17) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR BEST v16\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v17\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -2951,12 +3083,12 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR BEST v16 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v17 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v16 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v17 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
@@ -2969,7 +3101,7 @@ renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.displ
     if(rates&&session.updateTargetFrameRate&&Array.from(rates).indexOf(72)>=0)
       session.updateTargetFrameRate(72).catch(function(){}); }catch(e){}
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR BEST v16 session started · inputs: "+vrDebug.sources);
+  xrNote("VR BEST v17 session started · inputs: "+vrDebug.sources);
   if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
 renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
@@ -3141,6 +3273,7 @@ function animate(){
   var nowT=performance.now(); var rawDt=(nowT-lastT)/1000, dt=Math.min(rawDt,.05); lastT=nowT; elapsed+=dt;
   try{
     // idle life
+    updateLook(elapsed);
     starterLabel.position.y=3.1+Math.sin(elapsed*1.6)*.07;
     collectibles.forEach(function(e,i){ e.label.position.y=3.15+Math.sin(elapsed*1.6+i*2)*.07; }); /* v15: collected cars stay parked; they used to spin through the walls */
     if(spinT>0){ starter.rotation.y+=dt*7*spinT; spinT=Math.max(0,spinT-dt*1.4);
@@ -3181,6 +3314,26 @@ function animate(){
   if(renderer.xr.isPresenting||$("overlay").classList.contains("hidden")||frameCount%3===0)
     renderer.render(scene,camera);
 }
+/* v17 mood: day (default) or night, the look-engine preview. Same draw calls either way.
+   Try it with ?mood=night on the link. Night lowers the sun and sky so neon and the polished floor read. */
+var MOODS={day:{sun:2.9,hemi:.78,lamp:34,lampColor:0xffd9a0,exposure:1.06,sky:0xffffff,fog:0xeec9a0,env:1,spot:0},
+  night:{sun:.2,hemi:.1,lamp:4.5,lampColor:0xffb070,exposure:1.1,sky:0x2a3150,fog:0x1a1d2c,env:.035,room:.8,spot:55}};
+var mood="day";
+function setMood(name,recapture){ var m=MOODS[name]; if(!m)return mood; mood=name;
+  sun.intensity=m.sun; hemiLight.intensity=m.hemi; garageLight.intensity=m.lamp; garageLight.color.set(m.lampColor); showSpot.intensity=m.spot; showSpot.visible=m.spot>0; /* hidden, it costs nothing */
+  renderer.toneMappingExposure=m.exposure; scene.environmentIntensity=m.env; /* the studio picture lights everything, Lambert too */ if(skyDome)skyDome.material.color.set(m.sky); scene.fog.color.set(m.fog);
+  if(recapture!==false){ captureRoom(); applyRoomLight(); } else applyRoomLight(); return mood; }
+function driveLight(on){ var keep=mood; if(keep==="day")return; var m=MOODS[on?"day":keep];
+  sun.intensity=m.sun; hemiLight.intensity=m.hemi; garageLight.intensity=m.lamp; garageLight.color.set(m.lampColor); showSpot.intensity=m.spot; showSpot.visible=m.spot>0; /* hidden, it costs nothing */
+  renderer.toneMappingExposure=m.exposure; if(skyDome)skyDome.material.color.set(m.sky); scene.fog.color.set(m.fog);
+  if(on){ scene.environment=studioEnv; scene.environmentIntensity=1; } else applyRoomLight(); }
+/* night: the cars and walls are lit by the picture of this garage (its tubes and neon), not the white studio */
+function applyRoomLight(){ var m=MOODS[mood];
+  if(m.room&&roomEnv){ scene.environment=roomEnv; scene.environmentIntensity=m.room; }
+  else { scene.environment=studioEnv; scene.environmentIntensity=m.env; } }
+try{ var qm=/[?&]mood=(\w+)/.exec(location.search); if(qm&&MOODS[qm[1]])setMood(qm[1],false); }catch(e){}
+captureRoom(); /* v17: one picture of the garage for the shiny floor */
+applyRoomLight();
 renderer.setAnimationLoop(animate);
 addEventListener("resize",function(){
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
@@ -3201,7 +3354,8 @@ useDriveCar(state.car);
 setDriveScene(false);
 refreshHUD();
 refreshDebugBoard();
-window.__garageVR={updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
+window.__garageVR={setMood:setMood,get mood(){return mood;},LOOK:LOOK,neonSign:neonSign,neonTube:neonTube,glowPool:glowPool,neonFloorGlow:neonFloorGlow,
+  shinyFloor:shinyFloor,captureRoom:captureRoom,updateLook:updateLook,get roomEnv(){return roomEnv;},lookSample:lookSample,garageFloor:floor,updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
   get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
   shopBoard:shopBoard,chest3d:chest3d,raceBtn3d:raceBtn3d,DECALS:DECALS,setPanelLayout:setPanelLayout,
   scene:scene,camera:camera,rig:rig,renderer:renderer,

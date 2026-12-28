@@ -19,6 +19,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Finish times with a personal best on each track (v13)
 - [x] Drive any car you have collected, each with its own feel (v14)
 - [x] VR hands: glove hands on the controllers with moving fingers, tracked hands, fingertip buttons, fist on the wheel (v16)
+- [x] Look engine part 1: neon signs and tubes, wall and floor glow, a shiny floor that reflects the garage, a night mood to try with `?mood=night` (v17). The garage art itself is ChatGPT's
 - [ ] Quest 3 tuning: sharper picture on Quest 3, steady frame rate on Quest 2
 - [ ] Store-ready checklist: Meta's VR checks, web app packaging, free download plus Full Game unlock
 - [ ] Written plan for private races: server options, monthly cost, cheating risks
