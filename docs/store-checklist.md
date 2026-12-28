@@ -8,7 +8,7 @@ Written Dec 28, 2026 for VR BEST v18. Meta changes its rules, so read the linked
 **Short answer:** the game can go in the store as a packaged web app, and the store can sell a one-time "Full Game" unlock
 in it. It is not ready yet. The biggest gaps are:
 
-1. **The race keeps running when the headset menu is open.** Meta requires a pause.
+1. ~~The race keeps running when the headset menu is open.~~ Built in v19, waiting for a headset test.
 2. The web address. Packaging needs a small file at the **top level** of the site, which this repository cannot provide.
 3. No app details file, icon, store pictures or privacy policy yet.
 
@@ -20,8 +20,8 @@ Meta calls these VRCs. **Ready** means the code does it, not that a headset test
 
 | Check | What Meta wants | Today | To do |
 |---|---|---|---|
-| Functional.2 | A single-player game pauses when the headset asks | **Missing.** With the VR session marked "menu open" in a desktop test, a race kept going and reached 70 mph in 2.5 s | Pause the race, engine sound and timer. Show "Paused" and resume cleanly |
-| Input.4 | With the menu open, hide hands and ignore controllers | **Missing.** In the same test, the trigger still drove the car | Same fix |
+| Functional.2 | A single-player game pauses when the headset asks | Built in v19: the race, clock and sound stop, "Paused" shows, then 3-2-1 and on. Passes in a desktop test | Headset test |
+| Input.4 | With the menu open, hide hands and ignore controllers | Built in v19, passes in a desktop test | Headset test |
 | Performance.1 | Holds the refresh rate (72 per second) | Asks for 72 and lowers quality when late (v18) | Joey reads the fps on Quest 2 and Quest 3 |
 | Performance.3 | VR picture within 4 seconds, or a loading sign | Not measured on a headset | Time it. Add a loading sign if slow |
 | Functional.1, .3 | No crashes, and nobody gets stuck | Tests pass. Hold B/Y leaves a drive | One 45-minute headset session |
@@ -32,7 +32,7 @@ Meta calls these VRCs. **Ready** means the code does it, not that a headset test
 | Input.8 | Meta's own hand gesture does nothing in the game | Unknown | Headset test, both hands |
 | Security.2 | Ask only for permissions we need | Ready: asks only for optional hand tracking | Keep it so when packaging |
 | Tracking.1, .2 | Store page says how you play | Seated driving, standing garage | Choose "sitting" and "standing"; list controllers and hands |
-| Functional.6, Asset.6 | No other brands of headset | Ready. The start page still says "Oculus" | Change to "Meta Quest" |
+| Functional.6, Asset.6 | No other brands of headset | Ready. The page says "Meta Quest" since v19 | Nothing |
 | Privacy.1 to .5 | A public privacy policy: what is collected, why, how to delete it | **Missing** | Joey approves the text. Today the game itself sends nothing |
 | Publishing.1 to .8 | Working website, honest name and description | Website works | Write the store text |
 | Packaging.1 to .6 | Signed, 64-bit, under 1 GB | Not packaged. The game is 1.4 MB | Section 2 |
@@ -140,7 +140,7 @@ and can never be used.
 
 ## 6. Order of work
 
-1. Pause and hide hands when the headset menu opens (Claude, small, useful today). Also change "Oculus" to "Meta Quest".
+1. Done in v19: pause and hide hands when the headset menu opens, and "Meta Quest" instead of "Oculus".
 2. Joey's headset retest, including the checks marked "headset test" above.
 3. Icon and cover art (ChatGPT, started by Joey).
 4. App details file and going straight into VR (Claude).

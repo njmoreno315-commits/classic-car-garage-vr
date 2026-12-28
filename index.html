@@ -83,7 +83,7 @@
     <button id="steerR" class="secondary hidden">Steer ▶</button>
     <button id="vrBtn2">🥽 Enter VR</button>
   </div>
-  <div id="hint">On Oculus: point a controller ray at a big button and pull the trigger (or press A/X). Left thumbstick walks, right thumbstick turns, pull the trigger on the floor to jump there, B/Y goes back to the start. No controllers? Hold your gaze on a button. Drive Test: squeeze to grab the steering wheel (or use a thumbstick), right trigger = gas, left trigger = brake, hold B/Y = exit. Keyboard: A/D steer, W/S gas/brake. On phone: drag to look around, tap the cars and buttons.</div>
+  <div id="hint">On Meta Quest: point a controller ray at a big button and pull the trigger (or press A/X). Left thumbstick walks, right thumbstick turns, pull the trigger on the floor to jump there, B/Y goes back to the start. No controllers? Hold your gaze on a button. Drive Test: squeeze to grab the steering wheel (or use a thumbstick), right trigger = gas, left trigger = brake, hold B/Y = exit. Keyboard: A/D steer, W/S gas/brake. On phone: drag to look around, tap the cars and buttons.</div>
 </footer>
 
 <div id="shop" class="hidden" role="dialog" aria-label="Decal shop">
@@ -101,7 +101,7 @@
     <h1>CLASSIC CAR<br><span>GARAGE VR</span></h1>
     <p>Your Arroyo Custom is waiting in the Phoenix desert garage. Fix it up, paint it your color, collect 3 more classics, then take it for a drive!</p>
     <ol>
-      <li>Put on your <b>Oculus / Meta Quest</b> headset.</li>
+      <li>Put on your <b>Meta Quest</b> headset.</li>
       <li>Open this page's link in the <b>Quest Browser</b>.</li>
       <li>Tap <b>Enter VR</b> below — you're in the garage!</li>
       <li>Point a controller ray at the big garage buttons and pull the <b>trigger</b> to repair, paint, collect and drive. <b>Left thumbstick</b> walks, <b>right thumbstick</b> turns, <b>point at the floor + trigger</b> jumps there, <b>B/Y</b> goes back to the start. No controllers? Hold your gaze on a button.</li>
@@ -112,7 +112,7 @@
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR BEST v18</p>
+    <p id="xrDebug">VR BEST v19</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -191,9 +191,9 @@ function boostOn(id){ return state.race&&state.decal===id&&(state.decals[id]||0)
 var collectibles=[]; // {group,name,cost,owned,label}
 
 /* ---------- audio (synth, starts on first tap) ---------- */
-var AC=null;
-function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==="suspended")AC.resume(); return AC; }
-function beep(f,d,type,g){ if(soundMuted)return; var ac=audio(); if(!ac)return; var o=ac.createOscillator(),gn=ac.createGain(); o.type=type||"sine"; o.frequency.value=f; gn.gain.setValueAtTime(g||.12,ac.currentTime); gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+(d||.15)); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime+(d||.15)); }
+var AC=null, menuPaused=false; /* menuPaused: the headset menu is open, see v19 below */
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==="suspended"&&!menuPaused)AC.resume(); return AC; }
+function beep(f,d,type,g){ if(soundMuted||menuPaused)return; var ac=audio(); if(!ac)return; var o=ac.createOscillator(),gn=ac.createGain(); o.type=type||"sine"; o.frequency.value=f; gn.gain.setValueAtTime(g||.12,ac.currentTime); gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+(d||.15)); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime+(d||.15)); }
 function jingle(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.22,"triangle",.14)},i*110); }); }
 function coinSound(){ beep(1318,.09,"square",.06); setTimeout(function(){beep(1760,.16,"square",.06)},70); }
 /* V8 engine + wind synth: crank -> putt-putt idle -> rev with speed */
@@ -433,7 +433,7 @@ function bakeStatic(root){
       b.src.forEach(function(c){ victims.push(c); });
     });
     victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
-  }catch(err){ if(window.console)console.warn("[VR BEST v18] bake skipped",err); }
+  }catch(err){ if(window.console)console.warn("[VR BEST v19] bake skipped",err); }
   return root;
 }
 
@@ -743,7 +743,7 @@ function captureRoom(at){
     var rt=pm.fromScene(scene,.02,.1,120,{size:256,position:at||new THREE.Vector3(0,1.6,-2.5)});
     var old=roomEnv; roomEnv=rt.texture; LOOK_SHINY.forEach(function(m){ m.envMap=roomEnv; m.needsUpdate=true; }); pm.dispose();
     scene.environment=envWas===old&&old?roomEnv:envWas; scene.environmentIntensity=intWas; if(old)old.dispose();
-    return true; }catch(e){ if(window.console)console.warn("[VR BEST v18] room capture skipped",e); return false; }
+    return true; }catch(e){ if(window.console)console.warn("[VR BEST v19] room capture skipped",e); return false; }
 }
 /* neon flickers on once, about a second after the game starts, then holds steady with a faint hum */
 function updateLook(t){
@@ -1784,7 +1784,7 @@ function placeToast(){
   if(home===driveHud)onWindshieldBar(vrToast); else placeInFront(vrToast,2.4,.25);
   dashText.visible=state.mode==="drive"&&!vrToast.visible; /* they share the spot */
 }
-var vrDebugBoard=textSprite("VR BEST v18",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v19",{fs:44,scale:.0021});
 /* v7: fixed in the world between the panel and the swatches. Riding on the
    rig put it (and the toasts) ~1.5 m too high in "local" tracking. */
 vrDebugBoard.position.set(0,.72,4.7); vrDebugBoard.visible=false; scene.add(vrDebugBoard);
@@ -2243,7 +2243,7 @@ function startDrive(asRace){
   finishArch.visible=false; putOnRoad(startArch,0,0,-14,true); startArch.visible=true;
   archSign.userData.redraw(state.race?track().icon+" "+track().name.toUpperCase()+" "+track().icon:"🏁 DRIVE TEST 🏁"); $("shop").classList.add("hidden");
   driveLight(true); /* v17: the night mood is for the garage; the road stays in daylight */
-  state.mode="drive"; state.driveTime=60; state.countdown=5; lastCount=0; exitHeld={}; state.driveCoins=0; state.carX=0; state.steer=0;
+  resumeWait=0; state.mode="drive"; state.driveTime=60; state.countdown=5; lastCount=0; exitHeld={}; state.driveCoins=0; state.carX=0; state.steer=0;
   state.speed=0; state.wasSpeed=0; state.steerAngle=0; state.lookYaw=0; state.lookPitch=0;
   startEngine();
   camera.fov=(innerWidth<innerHeight)?70:66; camera.updateProjectionMatrix();
@@ -2306,7 +2306,7 @@ function handleAction(a){
   else if(a.type==="exitDrive"){ if(state.mode==="drive")endDrive(); }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR BEST v18) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v19) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -2329,7 +2329,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR BEST v18] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v19] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -2349,7 +2349,7 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR BEST v18 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v19 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
@@ -2357,7 +2357,7 @@ function refreshDebugBoard(){
   var txt=(next?"👈 Point at 🔧 "+next.label.toUpperCase()+" and pull the TRIGGER":"👈 Point at 🏆 RACE and pull the TRIGGER")+
     "\nPoint at the floor + TRIGGER = jump · Decals on your right, chest on your left"+
     "\nLeft stick walk · Right stick turn · B/Y = start spot"+
-    "\nVR BEST v18 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
+    "\nVR BEST v19 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
     "\n"+qualityText()+
     "\nHands off the sticks, this should say 0: "+stickText()+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"");
@@ -2402,9 +2402,36 @@ function describeSources(session){
     parts.push((src.handedness||"?")+"/"+(src.targetRayMode||"?")); }
   return session.inputSources.length+(parts.length?" ("+parts.join(", ")+")":"");
 }
+/* ---- v19: pause while the headset menu is open ----
+   Meta's store rules: when the headset menu covers a solo game, the game stops,
+   the hands and rays disappear and the controllers do nothing. WebXR reports it
+   as visibilityState "visible-blurred" (menu open) or "hidden" (headset off).
+   No frames arrive while hidden, so the session event matters, not only the loop.
+   Afterwards a drive waits 3-2-1 so there is time to find the wheel and pedals. */
+var resumeWait=0,resumeCount=0,heldOver={};
+function checkMenuPause(){
+  var s=renderer.xr.isPresenting&&renderer.xr.getSession();
+  var on=!!(s&&s.visibilityState&&s.visibilityState!=="visible");
+  if(on===menuPaused)return;
+  menuPaused=on;
+  vrMove={x:0,y:0}; vrTurnX=0; vrSteerX=0; vrThrottleY=0; vrGas=0; vrBrake=0; gasHeld=0; gasLost=0;
+  exitHeld={}; wheelGrabs={}; vrWheelSteer=null;
+  if(on){
+    hideHands(); applyHover(new Set()); jumpMarker.visible=wheelGlow.visible=false; gazeRing.material.opacity=0; gazeTime=0; gazeTarget=null;
+    rayVisuals.forEach(function(v){ v.group.visible=false; });
+    if(state.mode==="drive")toast("⏸ Paused",1e9);
+  } else {
+    heldOver={left:true,right:true}; pokeLatch=[true,true]; /* a button still held from the menu is not a new press */
+    if(state.mode==="drive"&&s){ vrToastUntil=0;
+      if(state.countdown>0){ state.countdown=Math.max(3,state.countdown); lastCount=0; }
+      else { resumeWait=3; resumeCount=0; } }
+  }
+  if(AC)try{ var q=on?AC.suspend():AC.resume(); if(q&&q.catch)q.catch(function(){}); }catch(e){}
+}
 /* ---- one press, whichever route delivered it ---- */
 var lastPressAt={};
 function pressFromRay(origin,dir,handedness,via){
+  checkMenuPause(); if(menuPaused)return null;
   var key=handedness||via||"press", now=performance.now();
   if(lastPressAt[key]&&now-lastPressAt[key]<350)return null; /* dedupe routes */
   lastPressAt[key]=now;
@@ -2413,7 +2440,7 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):(spot?"JUMP":"miss (nothing there)");
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR BEST v18] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v19] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
   if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
   else if(spot){ jumpTo(spot); haptic(sourceFor(handedness),.35,40); }
@@ -2508,10 +2535,10 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR BEST v18] controller connected:",
+      if(window.console)console.log("[VR BEST v19] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR BEST v18] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v19] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
   var grip=renderer.xr.getControllerGrip(ci2); /* v16: the glove hands below replace the old handle-and-ring stand-in */
@@ -2565,9 +2592,10 @@ function attachSessionInput(session){
     }
   });
   session.addEventListener("selectend",function(){});
+  session.addEventListener("visibilitychange",checkMenuPause);
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR BEST v18 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v19 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -2631,7 +2659,7 @@ function pollSources(sources,getRay){
     if(Math.abs(stick.y)>Math.abs(vrMove.y))vrMove.y=stick.y;
     var turn=Math.abs(stick.x)>Math.abs(stick.y)*1.2?stick.x:0;
     if(hand==="right")vrTurnX=turn; else { vrMove.x=stick.x; if(hand!=="left")vrTurnX=turn; }
-    var prev=padPrev[hand]||[];
+    var prev=padPrev[hand]||[]; if(heldOver[hand]){ prev=[true,true,true,true,true,true]; delete heldOver[hand]; }
     var pressed=function(idx){ return !!(gp.buttons&&gp.buttons[idx]&&gp.buttons[idx].pressed); };
     var edge=function(idx){ return pressed(idx)&&!prev[idx]; };
     if((edge(0)&&!isPedalPull(src))||edge(4)){ /* trigger, or A/X */
@@ -2917,7 +2945,7 @@ gazeRing.position.set(0,0,-1.2); gazeRing.renderOrder=99; camera.add(gazeRing);
 /* Per-frame VR input: beams, hover, sticks, gaze. Fully guarded — a
    failure here must never stop rendering, driving, or the camera. */
 function updateVRInput(dt){
-  inputDt=dt;
+  inputDt=dt; checkMenuPause();
   var presenting=renderer.xr.isPresenting;
   vrDebugBoard.visible=presenting&&state.mode==="garage";
   if(vrToast.visible&&(!presenting||performance.now()>vrToastUntil)){ vrToast.visible=false; placeToast(); }
@@ -2926,6 +2954,7 @@ function updateVRInput(dt){
     applyHover(new Set()); gazeRing.material.opacity=0; jumpMarker.visible=false; hideHands();
     return;
   }
+  if(menuPaused){ if(vrToast.visible)placeToast(); updateComfort(dt,false); return; }
   try{
     var session=renderer.xr.getSession();
     /* v7: first tracked frames — stand the player on the start spot facing the
@@ -2994,7 +3023,7 @@ function updateVRInput(dt){
     if(state.mode==="garage"){
       applyGarageStick(vrMove,vrTurnX,dt,rigYaw+localHeadYaw());
     }
-  }catch(err){ if(window.console)console.error("[VR BEST v18] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v19] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -3048,7 +3077,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
-/* ---------- WebXR: Enter VR on Oculus Quest (VR BEST v18) ---------- */
+/* ---------- WebXR: Enter VR on Meta Quest (VR BEST v19) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -3059,14 +3088,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR BEST v18) so a failure can be read back
+   and are logged on screen (VR BEST v19) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR BEST v18\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v19\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -3089,14 +3118,14 @@ if(navigator.xr&&navigator.xr.isSessionSupported){
     xrLog=[];
     xrNote(xrEnvLine());
     xrNote(ok?"✅ VR headset detected — tap ENTER VR!":
-      "No headset here. On the Oculus, open this link in Quest Browser, then tap Enter VR. You can still play on this screen!");
+      "No headset here. On the Meta Quest, open this link in Quest Browser, then tap Enter VR. You can still play on this screen!");
   }).catch(function(err){
     xrLog=[]; xrNote(xrEnvLine());
-    xrNote("Headset check failed ("+xrErrText(err)+"). Open this link in the Quest Browser on the Oculus, then tap Enter VR.");
+    xrNote("Headset check failed ("+xrErrText(err)+"). Open this link in the Quest Browser on the Meta Quest, then tap Enter VR.");
   });
 } else {
   xrLog=[]; xrNote(xrEnvLine());
-  xrNote("This browser has no WebXR. On the Oculus, open this link in Quest Browser, then tap Enter VR. You can still play on this screen!");
+  xrNote("This browser has no WebXR. On the Meta Quest, open this link in Quest Browser, then tap Enter VR. You can still play on this screen!");
   updateVRButtons();
 }
 var xrStarting=false;
@@ -3170,10 +3199,10 @@ function tryEnterVR(attempts,index){
 function enterVR(){
   if(xrStarting)return;
   if(!navigator.xr||!navigator.xr.requestSession){
-    toast("🥽 Open this link in the Quest Browser on the Oculus,\nthen tap Enter VR!",3600);
+    toast("🥽 Open this link in the Quest Browser on the Meta Quest,\nthen tap Enter VR!",3600);
     $("overlay").classList.remove("hidden");
     xrLog=[]; xrNote(xrEnvLine());
-    xrNote("WebXR isn't available in this browser. On the Oculus: open Quest Browser → go to this page's link → tap Enter VR.");
+    xrNote("WebXR isn't available in this browser. On the Meta Quest: open Quest Browser → go to this page's link → tap Enter VR.");
     return;
   }
   xrStarting=true; setVRButtonsStarting(true);
@@ -3197,12 +3226,12 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR BEST v18 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v19 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v18 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v19 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
@@ -3216,9 +3245,9 @@ renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.displ
       session.updateTargetFrameRate(72).catch(function(){}); }catch(e){}
   startSteady();
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR BEST v18 session started · inputs: "+vrDebug.sources);
+  xrNote("VR BEST v19 session started · inputs: "+vrDebug.sources);
   if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
-renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0; endSteady();
+renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0; endSteady(); checkMenuPause(); resumeWait=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
   vrGas=0; vrBrake=0; vrThrottleY=0; wheelGrabs={}; vrWheelSteer=null; vrPedals=false; exitHeld={};
   jumpMarker.visible=false; wheelGlow.visible=false; blink=0; updateComfort(1,false);
@@ -3282,6 +3311,11 @@ function updateRivals(dt,frozen){
   putOnRoad(finishArch,0,0,race.dist-track().len,true); finishArch.visible=track().len-race.dist<200;
 }
 function updateDrive(dt){
+  if(menuPaused)return; /* v19: clock, rivals and your car all stand still */
+  if(resumeWait>0){ resumeWait-=dt; var left=Math.ceil(resumeWait);
+    if(resumeWait<=0)toast("▶ GO!",900);
+    else if(left!==resumeCount){ resumeCount=left; toast("▶ "+left+"…",1100); beep(523,.12,"square",.08); }
+    return; }
   /* v7: 3-2-1-GO. Time to look around, find the wheel and rev the engine.
      On a keyboard, touching a driving key skips it. */
   if(state.countdown>0){
@@ -3409,7 +3443,7 @@ function animate(frameT){
     // camera: garage orbit, or driver-seat POV on the road
     var rumble=(state.mode==="drive")?Math.sin(elapsed*31)*.006*(state.speed/26):0;
     if(renderer.xr.isPresenting){
-      if(state.mode==="drive") placeSeatRig(); /* head-calibrated driver seat */
+      if(state.mode==="drive"&&(!menuPaused||seatCalib)) placeSeatRig(); /* head-calibrated driver seat */
     } else if(state.mode==="garage"){
       rig.position.set(0,0,0); rig.rotation.set(0,0,0);
       var cx=Math.sin(orbit.theta)*Math.sin(orbit.phi)*orbit.dist;
@@ -3472,7 +3506,7 @@ useDriveCar(state.car);
 setDriveScene(false);
 refreshHUD();
 refreshDebugBoard();
-window.__garageVR={quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
+window.__garageVR={get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
   roadProps:roadProps,roadShared:roadShared,setMood:setMood,get mood(){return mood;},LOOK:LOOK,neonSign:neonSign,neonTube:neonTube,glowPool:glowPool,neonFloorGlow:neonFloorGlow,
   shinyFloor:shinyFloor,captureRoom:captureRoom,updateLook:updateLook,get roomEnv(){return roomEnv;},lookSample:lookSample,garageFloor:floor,updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
   get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
