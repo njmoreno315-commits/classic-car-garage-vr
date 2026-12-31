@@ -32,6 +32,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
 - [x] Free chest model and an opening animation. Edit only the `chest3d` block
 - [ ] Garage look that is obvious at first glance: lighting, wall color, floor, signs
+  - Graphics Pass A draft (Issue #33): concrete, wall finish, shutter/window detail, steel ceiling structure and workshop fittings; existing lighting/signs and controls retained. Static Three.js geometry/texture smoke check passed; desktop rendering/regressions and Quest verification still outstanding.
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
 - [ ] Easier to read decal shop and wall panel
 - [ ] Store artwork: icon and cover image, original art only
