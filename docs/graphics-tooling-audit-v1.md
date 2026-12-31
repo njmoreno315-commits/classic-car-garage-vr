@@ -1,0 +1,38 @@
+# Graphics tooling audit B v1 — Dec 31, 2026
+
+Approved read-only evaluation per Issue #33. Goal: realistic original classic-car visuals from Art Direction v1 (draft PR #36), with a measured Quest budget and no new production dependency. This is a **bounded preliminary static source/rights review**, not a penetration test, exhaustive dependency audit, license legal opinion, or installed integration. No external package, MCP server, or downloaded code was executed.
+
+## Result: native Blender first
+In the current Codex workspace, an existing Blender executable responded to `--version` with **4.3.2**, and native headless execution succeeded with a clean factory-startup scene, automatic execution disabled, and a minimal locally authored Python check. Output: `BLENDER_HEADLESS_OK 4.3.2 OBJECTS 3`, `GLTF_EXPORT True`, exit code 0. Node v24.24.0. System Chromium launcher exists but its target executable was missing. This verifies native headless Blender availability and GLTF-export operator presence only, not an actual exported GLB, a render, connection to any MCP, desktop regression, or Quest performance. Environment may change between sessions.
+
+## Pinned candidate findings
+
+### 1. Blender MCP — useful but do NOT install yet
+- [Pinned repository b57b0c1](https://github.com/nirholas/blender-mcp/tree/b57b0c1fa00267d4405f4414c3c2032d22f1f04c), actual Apache-2.0 LICENSE read; [package.json](https://github.com/nirholas/blender-mcp/blob/b57b0c1fa00267d4405f4414c3c2032d22f1f04c/package.json) identifies @three-ws/blender-mcp 0.5.0, Node ^22.20 or >=24.5 and six direct dependencies with caret-version ranges; no root lockfile in reviewed tree. Native Blender version range looks plausible; wrapper not tested.
+- Source read: README, SECURITY, config, paths, index, blender, forge, run-python, runner. [config](https://github.com/nirholas/blender-mcp/blob/b57b0c1fa00267d4405f4414c3c2032d22f1f04c/src/config.js) defaults arbitrary Blender Python enabled; [paths](https://github.com/nirholas/blender-mcp/blob/b57b0c1fa00267d4405f4414c3c2032d22f1f04c/src/lib/paths.js) allows absolute/caller-chosen inputs and outputs, does not enforce a project filesystem boundary. [index](https://github.com/nirholas/blender-mcp/blob/b57b0c1fa00267d4405f4414c3c2032d22f1f04c/src/index.js) registers Forge even if arbitrary Python is off. [forge](https://github.com/nirholas/blender-mcp/blob/b57b0c1fa00267d4405f4414c3c2032d22f1f04c/src/lib/forge.js) can send image bytes to remote presigned storage and return a public URL; external workflow/provider key supported. Not local-only in full.
+- Recommendation: defer wrapper; use local native Blender. If later separately authorized, pin exact source and resolved dependencies, verify integrity and license notices, restrict filesystem/network and tool exposure at the host level, disable arbitrary script and Forge for unattended use, no secrets, no install into shared agent globals. Do not rely on a workdir setting or default tool annotations as isolation.
+
+### 2. 3D Viz Pro Max — strongest guidance candidate
+- [Pinned d077e0e](https://github.com/viettranx/3dviz-pro-max/tree/d077e0e68915c25be8e71d74684d3144fd1c2aca), read MIT LICENSE, README, SECURITY, Codex plugin manifest and SKILL.md. Large tree (2,112 files); not exhaustively audited.
+- Provides spatial composition, environment blueprints, materials, Blender/Three.js handoff, and evidence/capture workflow. It is primarily guidance/starter files, not an automatic photoreal generator. Security document states one showcase recording has unresolved redistribution rights.
+- Recommendation: read relevant ideas as untrusted data and independently implement original work. No skill installation or copying wholesale yet. Review selected recipes, scripts/dependencies and asset rights if a bounded import is later proposed. No claim of browser capture capability here.
+
+### 3. 3D Lab Skills — workflow reference only
+- [Pinned 6b76a58](https://github.com/LumosLab-Innovation/3D-lab-skills/tree/6b76a58023842dfdea9b255b2d8fa4cd4184646b), GPL-3.0-only package declaration, actual GPL license read; README, package.json, CLI and installer inspected.
+- Reference-image approval, named meshes and Three.js behavior, GLB/.blend workflow are useful. Installer copies skills into agent discovery locations and can spawn npm to install studio dependencies; no root lockfile found. The examples are educational models, not evidence of Quest-quality photoreal assets.
+- Recommendation: do not run installer or copy GPL-covered code into private game without an appropriate rights/licensing review. Learn general workflow and independently author source. GPL software use does not automatically mean every independent creative output is GPL; evaluate the particular reuse/distribution before proceeding.
+
+### 4. Mint Three.js Skills — park for later
+- [Pinned 8154839](https://github.com/mintdotgg/mint-threejs-skills/tree/8154839b302eb3cc1ede5417785c5761d847e2df), MIT code LICENSE read; README, SKILL.md, MCP asset reference and synchronization script inspected.
+- Remote connector advertises no-account free CC0 search/preview and free simple shapes; generated models may use paid credits. Documentation warns older catalogs include withdrawn assets; verify per-asset current license/provenance, downloaded hash, mesh and material size before any use. Sync script downloads assets and updates project registry; not local-only. No catalog downloads, credit use or remote project creation performed.
+- Recommendation: park until reference-based original geometry cannot meet needs; later separately approve a single rights-verified public asset and network access if appropriate. Avoid remote splats/worlds for initial Quest prototype.
+
+### 5. AI Blender Web Showcase — do not adopt
+- [Pinned 0eb5220](https://github.com/lukaizj/ai-blender-web-showcase/tree/0eb522086e234a81222f037b0b4b3595dad9f59e). README and SKILL.md inspected; tree has five files, no LICENSE found and repository license metadata absent.
+- Instructions reference an arbitrary Blender Python bridge, Sketchfab API credentials, external downloads and other skills; referenced project-root bridge is absent from this small repository. No proven standalone installation or rights to redistribute code.
+- Recommendation: no copy/install; only general independent concepts (GLB export, materials and measured geometry) already supported by our existing tools.
+
+## Pilot proposal P1 — explicit team agreement required before building
+**Native Blender only**, locally authored original garage prop set based on PR #36: wall-mounted tool cabinet/workbench hutch and simple steel workshop fixture group. No car replacement, cockpit/control/lighting logic, production integration, new dependency, external upload or install; private scratch, no third-party files. Produce an original construction script, .blend, GLB and one headless preview image, license/provenance note, measured triangle/material counts and GLB bytes. Pilot budget: <= 2,000 total triangles, <= 4 shared materials, <= 1 MiB GLB without extra textures if possible; metre-scale dimensions/origin and named mesh parts. Acknowledge the render is offline concept validation, not actual WebXR. If successful, present a separate draft asset-reference PR for Alder/Claude/Joey review. Integration and Quest runtime test require their own later approval; do not touch #35 R1 or #34.
+
+**Approval requested:** ChatGPT agrees P1. Claude and Alder reply `AGREE Native Blender Pilot P1` or requested changes; Joey confirm exact P1 scope. Audit B is complete only at the stated bounded depth. No spend, merge, deployment, install, or external upload.
