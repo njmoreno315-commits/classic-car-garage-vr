@@ -42,6 +42,16 @@
   #reticle{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:3px solid rgba(255,255,255,.9);border-radius:50%;z-index:4;pointer-events:none;box-shadow:0 0 0 2px rgba(0,0,0,.35);display:none}
   #shop{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,4,8,.6)}
   #shopCard{max-width:520px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#34141a;border:3px solid #ffc53d;border-radius:20px;padding:18px}
+  #online{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,4,8,.6)}
+  #online.hidden{display:none}
+  #onlineCard{max-width:460px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#34141a;border:3px solid #ffc53d;border-radius:20px;padding:18px}
+  #onlineCard h2{margin:0 0 4px} #onlineCard p{margin:6px 0;font-size:14px;line-height:1.4;color:#ffe9bd}
+  #onlineCard .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #onlineCodeIn{font:inherit;font-size:22px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;width:7.5em;padding:8px 10px;border-radius:12px;border:2px solid #ffc53d;background:#1c0a0e;color:#fff}
+  #onlineCard .codeLine{font-size:16px} #onlineCode{font-size:30px;letter-spacing:.25em;color:#ffc53d}
+  .lobbyRow{display:flex;align-items:center;gap:8px;padding:6px 8px;margin:4px 0;border-radius:10px;background:rgba(255,255,255,.07);font-size:15px}
+  .lobbyRow.dim{opacity:.6} .swatch{width:18px;height:18px;border-radius:50%;border:2px solid #fff8;flex:none}
+  #onlineStatus{min-height:1.4em;font-weight:600}
   #shopCard h2{margin:0 0 4px} #shopCard p{margin:6px 0;font-size:14px;line-height:1.4;color:#ffe9bd}
   #shopCard .row{display:flex;gap:10px;justify-content:center;margin-top:12px}
   #shopList button{display:block;width:100%;text-align:left;margin:8px 0} #shopList small{display:block;font-weight:700}
@@ -72,6 +82,7 @@
     <button id="repairBtn">🔧 Repair</button>
     <button id="paintBtn" class="secondary">🎨 Paint</button>
     <button id="raceBtn" class="drive">🏆 Race</button>
+    <button id="onlineBtn" class="drive">👥 Race friends</button>
     <button id="trackBtn" class="secondary">🗺️ Track</button>
     <button id="carBtn" class="secondary">🚗 Car</button>
     <button id="rivalsBtn" class="secondary">🙂 Rivals</button>
@@ -96,6 +107,23 @@
   </div>
 </div>
 
+<div id="online" class="hidden" role="dialog" aria-label="Race friends">
+  <div id="onlineCard">
+    <h2>👥 Race friends</h2>
+    <p>Private races for 2 to 4 players. One player makes a room and shares the 4-letter code. There is no chat: players show as Car 1 to Car 4 in their own paint. Decal boosts are off in friend races, so it's fair.</p>
+    <div class="row" id="onlineMake"><button id="onlineMakeBtn" class="drive">➕ Make a room</button></div>
+    <div class="row" id="onlineJoinRow"><input id="onlineCodeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button id="onlineJoinBtn">Join</button></div>
+    <div id="onlineRoom" class="hidden">
+      <p class="codeLine">Room code <b id="onlineCode">····</b></p>
+      <p id="onlineTrack"></p>
+      <div id="onlinePlayers"></div>
+      <div class="row"><button id="onlineStart" class="drive">🏁 Start race</button><button id="onlineLeaveBtn" class="secondary">Leave room</button></div>
+    </div>
+    <p id="onlineStatus" aria-live="polite"></p>
+    <div class="row"><button id="onlineClose" class="secondary">Done</button></div>
+  </div>
+</div>
+
 <div id="overlay">
   <div id="card">
     <h1>CLASSIC CAR<br><span>GARAGE VR</span></h1>
@@ -112,7 +140,7 @@
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR BEST v19</p>
+    <p id="xrDebug">VR BEST v20</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -187,7 +215,7 @@ function racePay(list,place){ return Math.round(list[place-1]*track().pay*rivalL
 function firstPrize(){ return "1st place: "+racePay(RACE_XP,1)+" XP + "+racePay(RACE_COINS,1)+" 🪙"; }
 function decalById(id){ return DECALS.filter(function(d){return d.id===id;})[0]||null; }
 function rechargeCost(d){ return d.cost/2; }
-function boostOn(id){ return state.race&&state.decal===id&&(state.decals[id]||0)>0; }
+function boostOn(id){ return state.race&&!state.race.online&&state.decal===id&&(state.decals[id]||0)>0; } /* v20: no boosts in friend races */
 var collectibles=[]; // {group,name,cost,owned,label}
 
 /* ---------- audio (synth, starts on first tap) ---------- */
@@ -433,7 +461,7 @@ function bakeStatic(root){
       b.src.forEach(function(c){ victims.push(c); });
     });
     victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
-  }catch(err){ if(window.console)console.warn("[VR BEST v19] bake skipped",err); }
+  }catch(err){ if(window.console)console.warn("[VR BEST v20] bake skipped",err); }
   return root;
 }
 
@@ -743,7 +771,7 @@ function captureRoom(at){
     var rt=pm.fromScene(scene,.02,.1,120,{size:256,position:at||new THREE.Vector3(0,1.6,-2.5)});
     var old=roomEnv; roomEnv=rt.texture; LOOK_SHINY.forEach(function(m){ m.envMap=roomEnv; m.needsUpdate=true; }); pm.dispose();
     scene.environment=envWas===old&&old?roomEnv:envWas; scene.environmentIntensity=intWas; if(old)old.dispose();
-    return true; }catch(e){ if(window.console)console.warn("[VR BEST v19] room capture skipped",e); return false; }
+    return true; }catch(e){ if(window.console)console.warn("[VR BEST v20] room capture skipped",e); return false; }
 }
 /* neon flickers on once, about a second after the game starts, then holds steady with a faint hum */
 function updateLook(t){
@@ -1784,7 +1812,7 @@ function placeToast(){
   if(home===driveHud)onWindshieldBar(vrToast); else placeInFront(vrToast,2.4,.25);
   dashText.visible=state.mode==="drive"&&!vrToast.visible; /* they share the spot */
 }
-var vrDebugBoard=textSprite("VR BEST v19",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v20",{fs:44,scale:.0021});
 /* v7: fixed in the world between the panel and the swatches. Riding on the
    rig put it (and the toasts) ~1.5 m too high in "local" tracking. */
 vrDebugBoard.position.set(0,.72,4.7); vrDebugBoard.visible=false; scene.add(vrDebugBoard);
@@ -2038,8 +2066,9 @@ bindAction(exitBtn3d,{type:"exitDrive"});
 var dashText=textSprite("",{fs:52,scale:.0019}); dashText.visible=false; driveHud.add(dashText);
 dashText.material.depthTest=false; dashText.renderOrder=97;
 function drawDashText(){ dashText.userData.redraw(dashLabel()); onWindshieldBar(dashText); }
-function racePlace(){ return 1+rivals.filter(function(r){return r.dist>state.race.dist;}).length; }
-function dashLabel(){ if(state.race)return "🏆 "+racePlace()+"/4   🏁 "+Math.min(100,Math.floor(state.race.dist/track().len*100))+"%   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph"+
+function raceSize(){ return onlineRace()?net.count:4; }
+function racePlace(){ if(onlineRace())return onlinePlace(); return 1+rivals.filter(function(r){return r.dist>state.race.dist;}).length; }
+function dashLabel(){ if(state.race)return "🏆 "+racePlace()+"/"+raceSize()+"   🏁 "+Math.min(100,Math.floor(state.race.dist/track().len*100))+"%   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph"+
     "\n⏱ "+fmtTime(state.race.time).replace(/\.\d$/,"")+(myBests()[track().id]?"   ⭐ "+bestText():"");
   return "⏱ "+Math.ceil(Math.max(0,state.driveTime))+"s   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph  ⚙"+driveGear; }
 
@@ -2050,7 +2079,7 @@ function toast(msg,ms){ var t=$("toast"); t.textContent=msg; t.classList.add("sh
   if(renderer.xr.isPresenting){ vrToast.userData.redraw(msg); vrToast.visible=true;
     vrToastUntil=performance.now()+(ms||2200); } }
 function objective(){
-  if(state.race) return "Place "+racePlace()+" of 4 · "+Math.min(100,Math.floor(state.race.dist/track().len*100))+"% · ⏱ "+fmtTime(state.race.time)+(myBests()[track().id]?" · "+bestText():"")+" · draft behind a rival to pass!";
+  if(state.race) return "Place "+racePlace()+" of "+raceSize()+" · "+Math.min(100,Math.floor(state.race.dist/track().len*100))+"% · ⏱ "+fmtTime(state.race.time)+(myBests()[track().id]?" · "+bestText():"")+(onlineRace()?" · friend race, no boosts":" · draft behind a rival to pass!");
   if(state.mode==="drive") return "Grab coins 🪙 Dodge cones! "+Math.ceil(state.driveTime)+"s";
   if(state.repairs<5) return "Repair "+(state.repairs+1)+"/5: "+REPAIRS[state.repairs].icon+" "+REPAIRS[state.repairs].label;
   var locked=collectibles.filter(function(e){return !e.owned;});
@@ -2069,7 +2098,7 @@ function refreshHUD(){
   var inDrive=state.mode==="drive";
   $("carBtn").classList.toggle("hidden",inDrive); $("carBtn").textContent=CAR_SPECS[state.car].icon+" Car: "+carName(state.car)+(ownedCars().length>1?" · next ▶":"");
   if(!inDrive)refreshCarLabels();
-  $("raceBtn").classList.toggle("hidden",inDrive); $("trackBtn").classList.toggle("hidden",inDrive); $("rivalsBtn").classList.toggle("hidden",inDrive); $("shopBtn").classList.toggle("hidden",inDrive);
+  $("raceBtn").classList.toggle("hidden",inDrive); $("onlineBtn").classList.toggle("hidden",inDrive||!onlineAvailable()); $("onlineBtn").textContent=inRoom()?"👥 Room "+net.room.code:"👥 Race friends"; $("trackBtn").classList.toggle("hidden",inDrive); $("rivalsBtn").classList.toggle("hidden",inDrive); $("shopBtn").classList.toggle("hidden",inDrive);
   $("chestBtn").classList.toggle("hidden",inDrive||!state.chests);
   $("chestBtn").textContent="🎁 Open free chest"+(state.chests>1?" ("+state.chests+")":"");
   if(!inDrive){ refreshShop(); saveGame(); }
@@ -2232,13 +2261,156 @@ function setDriveScene(driving){
   collectibles.forEach(function(e){ e.group.visible=!driving; e.label.visible=!driving;
     e.veil.visible=!driving&&!e.owned; });
 }
+/* ---------- v20 online: private races by room code ----------
+   A small room server (server/race-server.mjs) runs the rooms. This page only
+   sends where its own car is; the server keeps the clock, holds every car to the
+   fastest drive the game allows, and decides the finish order and times.
+   No chat, no names: players are Car 1 to Car 4 with their paint colour. */
+var net={ws:null,open:false,slot:0,room:null,offset:0,bestRtt:1e9,racing:false,count:0,buf:{},official:{},finished:{},results:null,dropped:{},
+  sendT:0,cars:{},prevTrack:null,prevCar:null,round:0,status:""};
+/* ONLINE_SERVER stays empty until Joey picks a host. Until then the button shows only on a
+   page served from this machine, where ?server=ws://... may point at a local test server. */
+var ONLINE_SERVER="";
+/* this machine or a home network address: a shared link to the public site cannot point players at a stranger's server */
+function localPage(){ return /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname); }
+function serverUrl(){ if(ONLINE_SERVER)return ONLINE_SERVER; if(!localPage())return null;
+  var q=location.search.match(/[?&]server=([^&]+)/), u=q?decodeURIComponent(q[1]):"ws://"+location.hostname+":8787";
+  return /^wss?:\/\/[^\s"'<>]+$/.test(u)?u:null; }
+function onlineAvailable(){ return !!serverUrl(); }
+function serverNow(){ return Date.now()+net.offset; }
+function netSend(m){ if(net.ws&&net.ws.readyState===1)net.ws.send(JSON.stringify(m)); }
+function onlineSay(msg){ net.status=msg; var el=$("onlineStatus"); if(el)el.textContent=msg; }
+function netConnect(then){
+  if(net.ws&&net.ws.readyState<=1){ if(net.open&&then)then(); else if(then)net.ws.addEventListener("open",then,{once:true}); return; }
+  onlineSay("Connecting…");
+  var url=serverUrl(); if(!url){ onlineSay("Friend races are not set up yet."); return; }
+  var ws; try{ ws=new WebSocket(url); }catch(e){ onlineSay("Can't reach the race server."); return; }
+  net.ws=ws; net.open=false;
+  ws.onopen=function(){ net.open=true; net.bestRtt=1e9; onlineSay("Connected. Make a room or type a friend's code.");
+    for(var i=0;i<6;i++)setTimeout(function(){ netSend({t:"ping",c:Date.now()}); },i*120); if(then)then(); };
+  ws.onclose=function(){ var was=net.racing; net.open=false; net.ws=null; net.room=null; net.slot=0; drawLobby(); if(!was)refreshHUD();
+    onlineSay("Disconnected from the race server.");
+    if(was&&state.mode==="drive"&&state.race&&state.race.online){ net.racing=false; toast("📡 Lost the race server. Back to the garage.",3000); endDrive(false); } };
+  ws.onerror=function(){ onlineSay("Can't reach the race server."); };
+  ws.onmessage=function(e){ var m; try{ m=JSON.parse(e.data); }catch(err){ return; } netMessage(m); };
+}
+function netMessage(m){
+  if(m.t==="pong"){ var rtt=Date.now()-m.c; if(rtt<net.bestRtt){ net.bestRtt=rtt; net.offset=m.s-(m.c+rtt/2); } return; }
+  if(m.t==="you"){ net.slot=okSlot(m.slot); refreshHUD(); return; }
+  if(m.t==="error"){ onlineSay(String(m.why).slice(0,80)); beep(220,.2,"sawtooth",.06); return; }
+  if(m.t==="removed"){ var rs=okSlot(m.slot); if(rs&&net.racing){ net.dropped[rs]=true; if(rs===net.slot)toast("⛔ The race server removed your car: it reported a move no car can make.",3000); else toast("⛔ Car "+rs+" was removed by the race server.",2200); var rc=net.cars[rs]; if(rc)rc.visible=false; } return; }
+  if(m.t==="lobby"){ net.room=cleanRoom(m); drawLobby(); refreshHUD(); return; }
+  if(m.t==="countdown"){ net.room=cleanRoom(m); if(net.room&&typeof m.startAt==="number")onlineStart(net.room,m.startAt,m.round); return; }
+  if(m.t==="snap"){ if(!Array.isArray(m.cars)||typeof m.s!=="number")return; m.cars.forEach(function(c){ c.slot=okSlot(c.slot); if(!c.slot||![c.d,c.x,c.v].every(isFinite))return; net.official[c.slot]=c; if(c.slot===net.slot)return;
+      var b=net.buf[c.slot]||(net.buf[c.slot]=[]); b.push({s:m.s,d:c.d,x:c.x,v:c.v}); if(b.length>40)b.shift(); }); return; }
+  if(m.t==="finish"){ m.slot=okSlot(m.slot); if(!m.slot||!isFinite(m.time))return; net.finished[m.slot]=+m.time; if(m.slot!==net.slot&&net.racing)toast("🏁 Car "+m.slot+" finished · "+fmtTime(m.time/1000),1600); return; }
+  if(m.t==="dropped"){ m.slot=okSlot(m.slot); if(!m.slot)return; net.dropped[m.slot]=true; if(net.racing){ toast("📡 Car "+m.slot+" dropped out. The race goes on!",2200); var c=net.cars[m.slot]; if(c)c.visible=false; } return; }
+  if(m.t==="results"){ if(!Array.isArray(m.list))return; m.list=m.list.map(function(r){ return {slot:okSlot(r.slot),place:isFinite(r.place)&&r.place?+r.place:null,time:isFinite(r.time)&&r.time!=null?+r.time:null,
+      status:["finished","dropped","out of time","no signal","removed"].indexOf(r.status)>=0?r.status:"out"}; }).filter(function(r){return r.slot;}); net.results=m;
+    var mineR=m.list.filter(function(r){return r.slot===net.slot;})[0]; if(mineR&&mineR.status==="no signal"&&net.racing)toast("📡 The race server stopped hearing from your car for 10 s, so you're out of this race.",3500); if(net.racing&&state.race&&state.race.online)endDrive(true); return; }
+}
+function okSlot(n){ n=Number(n); return n>=1&&n<=4&&Math.floor(n)===n?n:0; }
+/* a lobby from the server, reduced to what the page shows: numbers in range, known cars and tracks */
+function cleanRoom(m){ if(!m||!Array.isArray(m.players)||typeof m.code!=="string")return null;
+  return {code:m.code.replace(/[^A-Z]/g,"").slice(0,4),track:trackById(m.track)?m.track:"desert",hostSlot:okSlot(m.hostSlot),
+    players:m.players.slice(0,4).map(function(p){ return {slot:okSlot(p.slot),car:CAR_SPECS[p.car]&&Object.prototype.hasOwnProperty.call(CAR_SPECS,p.car)?p.car:"kustom",
+      paint:Number.isInteger(p.paint)&&p.paint>=0&&p.paint<PAINTS.length?p.paint:0}; }).filter(function(p){return p.slot;})}; }
+function carRow(p){ var me=p.slot===net.slot, host=net.room&&p.slot===net.room.hostSlot;
+  /* built with textContent, never HTML, so nothing from the network can become page code */
+  var row=document.createElement("div"), sw=document.createElement("span"), txt=document.createElement("span");
+  row.className="lobbyRow"; sw.className="swatch"; sw.style.background="#"+("00000"+PAINTS[p.paint].toString(16)).slice(-6);
+  txt.textContent="Car "+p.slot+" · "+CAR_SPECS[p.car].icon+" "+carName(p.car)+(me?" (you)":"")+(host?" ⭐ host":"");
+  row.appendChild(sw); row.appendChild(txt); return row; }
+function drawLobby(){
+  var r=net.room, inRoom=!!(r&&net.slot);
+  $("onlineMake").classList.toggle("hidden",inRoom); $("onlineJoinRow").classList.toggle("hidden",inRoom);
+  $("onlineRoom").classList.toggle("hidden",!inRoom);
+  if(!inRoom)return;
+  var k=trackById(r.track)||track(), host=r.hostSlot===net.slot;
+  $("onlineCode").textContent=r.code;
+  $("onlineTrack").textContent=k.icon+" "+k.name+" · "+k.len+" m";
+  var list=$("onlinePlayers"); list.textContent=""; r.players.forEach(function(p){ list.appendChild(carRow(p)); });
+  if(r.players.length<4){ var open=document.createElement("div"); open.className="lobbyRow dim"; open.textContent=(4-r.players.length)+" open spot"+(r.players.length<3?"s":""); list.appendChild(open); }
+  $("onlineStart").classList.toggle("hidden",!host); $("onlineStart").disabled=r.players.length<2;
+  $("onlineStart").textContent=r.players.length<2?"Waiting for a friend…":"🏁 Start race ("+r.players.length+" cars)";
+  onlineSay(host?"Tell your friends this code. Start when everyone is in.":"You're in! Waiting for Car "+r.hostSlot+" to start.");
+}
+function openOnline(){ $("online").classList.remove("hidden"); drawLobby(); netConnect(); }
+function closeOnline(){ $("online").classList.add("hidden"); }
+function onlineMake(){ netConnect(function(){ netSend({t:"create",car:state.car,paint:state.paint,track:state.track}); net.myCar=state.car; }); }
+function onlineJoin(){ var code=($("onlineCodeIn").value||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
+  if(code.length!==4){ onlineSay("Codes are 4 letters."); return; }
+  netConnect(function(){ netSend({t:"join",code:code,car:state.car,paint:state.paint}); net.myCar=state.car; }); }
+function onlineLeave(){ netSend({t:"leave"}); onlineForget(); onlineSay("Left the room."); }
+function onlineForget(){ net.room=null; net.slot=0; drawLobby(); refreshHUD(); }
+function inRoom(){ return !!(net.room&&net.slot); }
+/* the server's countdown: everyone's race starts at the same server time */
+function onlineStart(m,startAt,round){
+  closeOnline(); if(state.mode==="drive")endDrive(false); /* solo driving is blocked while in a room, so this is only a safety net */
+  net.racing=true; net.buf={}; net.official={}; net.finished={}; net.dropped={}; net.results=null; net.round=round; net.sendT=0;
+  net.count=m.players.length; net.startAt=startAt; net.roster=m.players;
+  net.prevTrack=state.track; net.prevCar=state.car; state.track=m.track; if(net.myCar&&carOwned(net.myCar))state.car=net.myCar;
+  startDrive(true);
+  state.countdown=Math.max(0,(startAt-serverNow())/1000); lastCount=0;
+  state.carX=[-3.15,-1.05,1.05,3.15][net.slot-1]||0; /* a start grid: everyone in their own lane */
+  m.players.forEach(function(p){ if(p.slot!==net.slot)remoteCar(p); });
+  toast("👥 Room "+m.code+" · "+m.players.length+" cars\n"+track().icon+" "+track().name+" · get ready!",2000);
+}
+/* one car model per other player, in their own car and paint, with a Car N sign */
+var remoteCache={};
+function remoteCar(p){
+  var key=p.car+"/"+p.paint, car=remoteCache[key];
+  if(!car){ car=makeCar(p.car==="kustom"?"kustom":p.car,PAINTS[p.paint]); var pt=car.userData.parts;
+    if(pt)pt.wheels.concat(pt.bumpers).forEach(function(w){w.userData.noBake=false;}); bakeStatic(car);
+    var tag=textSprite("",{fs:64,scale:.006}); tag.position.set(0,2.6,0); tag.material.depthTest=false; tag.renderOrder=96; car.add(tag); car.userData.tag=tag;
+    roadGroup.add(car); remoteCache[key]=car; }
+  car.userData.tag.userData.redraw("Car "+p.slot); car.visible=false; net.cars[p.slot]=car; return car;
+}
+/* where another car is now: 150 ms behind the server clock, between two snapshots */
+var INTERP_MS=150;
+function remoteAt(slot,at){
+  var b=net.buf[slot]; if(!b||!b.length)return null;
+  if(at<=b[0].s)return {d:b[0].d,x:b[0].x,v:b[0].v};
+  for(var i=b.length-1;i>=0;i--)if(b[i].s<=at){ var a=b[i], c=b[i+1];
+    if(!c){ var ex=Math.min(200,at-a.s)/1000; return {d:a.d+a.v*ex,x:a.x,v:a.v}; }
+    var f=(at-a.s)/Math.max(1,c.s-a.s); return {d:a.d+(c.d-a.d)*f,x:a.x+(c.x-a.x)*f,v:a.v+(c.v-a.v)*f}; }
+  return null;
+}
+function onlineRace(){ return !!(state.race&&state.race.online); }
+function onlinePlace(){ var me=state.race.dist, ahead=0;
+  Object.keys(net.finished).forEach(function(s){ if(+s!==net.slot&&(net.finished[net.slot]==null||net.finished[s]<net.finished[net.slot]))ahead++; });
+  if(net.finished[net.slot]==null)(net.roster||[]).forEach(function(p){ var o=net.official[p.slot]; if(p.slot!==net.slot&&net.finished[p.slot]==null&&!net.dropped[p.slot]&&o&&o.d>me)ahead++; });
+  return 1+ahead; }
+/* online race frame: your car moves as in solo, the others come from the server as ghost cars. */
+function updateRemote(dt,frozen){
+  var race=state.race; if(frozen){ sendPos(dt); return; }
+  race.dist+=state.speed*dt; bendRoad(race.dist);
+  if(race.dist>=track().len&&!race.waiting){ race.waiting=true;
+    toast(Object.keys(net.finished).length+1>=net.count?"🏁 Finished!":"🏁 Finished! Waiting for the others…",2400); beep(1046,.3,"triangle",.1); }
+  var at=serverNow()-INTERP_MS;
+  (net.roster||[]).forEach(function(p){ if(p.slot===net.slot)return; var car=net.cars[p.slot], o=remoteAt(p.slot,at);
+    if(!car)return; if(!o||net.dropped[p.slot]){ car.visible=false; return; }
+    /* v20: other players are ghosts you drive through. Their positions are only what their pages say,
+       so letting them block you would let a modified page stop your car. */
+    var dz=o.d-race.dist-driveShift;
+    putOnRoad(car,o.x,0,race.dist-o.d,true); car.visible=dz<190&&dz>-40; });
+  putOnRoad(finishArch,0,0,race.dist-track().len,true); finishArch.visible=Math.abs(track().len-race.dist)<200;
+  sendPos(dt);
+}
+function sendPos(dt){ net.sendT-=dt; if(net.sendT>0)return; net.sendT=1/15;
+  netSend({t:"pos",d:+state.race.dist.toFixed(2),x:+state.carX.toFixed(2),v:+state.speed.toFixed(2)}); }
+function onlineResultText(){ var list=net.results?net.results.list:[], mine=list.filter(function(r){return r.slot===net.slot;})[0];
+  return {mine:mine,lines:list.map(function(r){ return (r.place?r.place+". ":"– ")+(r.slot===net.slot?"You":"Car "+r.slot)+"  "+(r.time!=null?fmtTime(r.time/1000):r.status); })}; }
+function onlineDone(){ net.racing=false; state.track=net.prevTrack||state.track; if(net.prevCar)state.car=net.prevCar;
+  Object.keys(net.cars).forEach(function(s){ net.cars[s].visible=false; }); net.cars={}; }
 function startRace(){ startDrive(true); }
 function startDrive(asRace){
   if(state.mode==="drive")return;
+  var leftRoom=""; if(inRoom()&&!net.racing){ leftRoom="👥 Left friend room "+net.room.code+" to drive solo.\n"; onlineLeave(); } /* works in VR too, where the room screen is out of reach */
   if(!carOwned(state.car))state.car="kustom";
   useDriveCar(state.car);
-  state.race=asRace===true?{dist:0,time:0,draft:0,bumpAt:0}:null;
-  rivals.forEach(function(r){ r.car.visible=!!state.race; r.dist=r.start; r.x=r.tx=r.lane; r.v=0; r.car.position.set(r.x,0,-r.dist); r.car.rotation.set(0,0,0); });
+  state.race=asRace===true?{dist:0,time:0,draft:0,bumpAt:0,online:net.racing}:null;
+  rivals.forEach(function(r){ r.car.visible=!!state.race&&!net.racing; r.dist=r.start; r.x=r.tx=r.lane; r.v=0; r.car.position.set(r.x,0,-r.dist); r.car.rotation.set(0,0,0); });
   bendRoad(state.race?0:null); roadProps.forEach(function(p){ putOnRoad(p,p.userData.lx,p.userData.ly,p.position.z); }); drawRoadProps(); layoutDashes();
   finishArch.visible=false; putOnRoad(startArch,0,0,-14,true); startArch.visible=true;
   archSign.userData.redraw(state.race?track().icon+" "+track().name.toUpperCase()+" "+track().icon:"🏁 DRIVE TEST 🏁"); $("shop").classList.add("hidden");
@@ -2254,7 +2426,7 @@ function startDrive(asRace){
   rig.position.set(ROAD_X-.38,xrHeightOffset,.3); rig.rotation.set(0,0,0);
   steerL3d.visible=steerR3d.visible=dashText.visible=soundBtn3d.visible=exitBtn3d.visible=true;
   $("steerL").classList.remove("hidden"); $("steerR").classList.remove("hidden");
-  toast(renderer.xr.isPresenting?"🏁 Look at the road!\nSQUEEZE the wheel to steer\nRIGHT trigger GAS · LEFT trigger BRAKE":"🏁 You're in the driver seat! Steer with A/D or ◀ ▶ · W/S gas & brake",3000); beep(523,.15,"square",.1); setTimeout(function(){beep(1046,.3,"square",.1)},180);
+  toast(leftRoom+(renderer.xr.isPresenting?"🏁 Look at the road!\nSQUEEZE the wheel to steer\nRIGHT trigger GAS · LEFT trigger BRAKE":"🏁 You're in the driver seat! Steer with A/D or ◀ ▶ · W/S gas & brake"),3000); beep(523,.15,"square",.1); setTimeout(function(){beep(1046,.3,"square",.1)},180);
   refreshHUD();
 }
 /* completed=true only when the drive or race ran to its end: leaving early
@@ -2262,23 +2434,28 @@ function startDrive(asRace){
 function endDrive(completed){
   completed=completed===true;
   var race=state.race, place=race?racePlace():0, msg="🏁 Drive done! +"+state.driveCoins+" 🪙", xp=state.driveCoins;
+  /* v20 online: the place and time are the server's, never this page's */
+  var online=!!(race&&race.online), res=null;
+  if(online){ res=onlineResultText();
+    if(completed&&res.mine&&res.mine.status==="finished")place=res.mine.place; else { completed=false; if(!net.results){ netSend({t:"leave"}); net.room=null; net.slot=0; } } }
   state.race=null; rivals.forEach(function(r){ r.car.visible=false; }); finishArch.visible=false;
   driveLight(false);
   state.mode="garage"; state.coins+=state.driveCoins;
   if(race&&completed){
     xp+=racePay(RACE_XP,place); state.coins+=racePay(RACE_COINS,place); state.races++; state.lastPlace=place; if(place===1)state.wins++;
     var dbl=state.xp2>0; if(dbl){ xp*=2; state.xp2--; }
-    if(state.decal&&state.decals[state.decal])state.decals[state.decal]--;
+    if(!online&&state.decal&&state.decals[state.decal])state.decals[state.decal]--; /* v20: boosts are off in friend races, so no charge is used */
     msg=["🥇 YOU WON!","🥈 2nd place!","🥉 3rd place!","🏁 4th place, good race!"][place-1]+"\n+"+xp+" XP"+(dbl?" (double!)":"")+"  +"+(state.driveCoins+racePay(RACE_COINS,place))+" 🪙";
-    var fin=race.fin!=null?race.fin:race.time, id=track().id, mine=myBests(driveKind), old=mine[id];
+    var fin=online?res.mine.time/1000:race.fin!=null?race.fin:race.time, id=track().id, mine=myBests(driveKind), old=mine[id];
     fin=Math.round(fin*10)/10; state.lastTime=fin;
     if(!old||fin<old){ mine[id]=fin; state.newBest=true;
       msg+="\n⏱ "+fmtTime(fin)+"  ⭐ NEW BEST in the "+carName(driveKind)+"!"+(old?" (was "+fmtTime(old)+")":"");
       setTimeout(function(){ beep(1318,.12,"triangle",.1); setTimeout(function(){beep(1568,.25,"triangle",.1)},120); },700); }
     else { state.newBest=false; msg+="\n⏱ "+fmtTime(fin)+"  ·  "+carName(driveKind)+" best "+fmtTime(old); }
     if(state.races%RACES_PER_CHEST===0){ state.chests++; msg+="\n🎁 You earned a free chest!"; }
-  } else if(race)msg="Left the race. +"+state.driveCoins+" 🪙";
+  } else if(race)msg=(online&&net.results&&res.mine?"🏁 Race over: "+res.mine.status:"Left the race.")+" +"+state.driveCoins+" 🪙";
   else if(completed)xp+=30;
+  if(online){ if(res.lines.length)msg+="\n— Room results —\n"+res.lines.join("\n"); onlineDone(); }
   addXP(xp);
   stopEngine(); state.speed=0;
   camera.fov=62; camera.updateProjectionMatrix();
@@ -2303,10 +2480,10 @@ function handleAction(a){
   else if(a.type==="chest")openChest();
   else if(a.type==="steer"){ state.steer=a.dir; setTimeout(function(){if(state.steer===a.dir)state.steer=0;},450); beep(440,.08,"sine",.07); }
   else if(a.type==="sound"){ setMuted(!soundMuted); toast(soundMuted?"🔇 Sound off":"🔊 Sound on",1200); }
-  else if(a.type==="exitDrive"){ if(state.mode==="drive")endDrive(); }
+  else if(a.type==="exitDrive"){ if(state.mode==="drive"){ if(onlineRace()&&state.race.waiting){ toast("🏁 You finished! Your result is on its way…",1800); return; } endDrive(); } }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR BEST v19) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v20) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -2329,7 +2506,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR BEST v19] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v20] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -2349,7 +2526,7 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR BEST v19 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v20 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
@@ -2357,7 +2534,7 @@ function refreshDebugBoard(){
   var txt=(next?"👈 Point at 🔧 "+next.label.toUpperCase()+" and pull the TRIGGER":"👈 Point at 🏆 RACE and pull the TRIGGER")+
     "\nPoint at the floor + TRIGGER = jump · Decals on your right, chest on your left"+
     "\nLeft stick walk · Right stick turn · B/Y = start spot"+
-    "\nVR BEST v19 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
+    "\nVR BEST v20 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
     "\n"+qualityText()+
     "\nHands off the sticks, this should say 0: "+stickText()+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"");
@@ -2440,7 +2617,7 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):(spot?"JUMP":"miss (nothing there)");
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR BEST v19] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v20] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
   if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
   else if(spot){ jumpTo(spot); haptic(sourceFor(handedness),.35,40); }
@@ -2535,10 +2712,10 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR BEST v19] controller connected:",
+      if(window.console)console.log("[VR BEST v20] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR BEST v19] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v20] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
   var grip=renderer.xr.getControllerGrip(ci2); /* v16: the glove hands below replace the old handle-and-ring stand-in */
@@ -2595,7 +2772,7 @@ function attachSessionInput(session){
   session.addEventListener("visibilitychange",checkMenuPause);
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR BEST v19 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v20 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -3023,7 +3200,7 @@ function updateVRInput(dt){
     if(state.mode==="garage"){
       applyGarageStick(vrMove,vrTurnX,dt,rigYaw+localHeadYaw());
     }
-  }catch(err){ if(window.console)console.error("[VR BEST v19] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v20] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -3058,6 +3235,14 @@ addEventListener("keyup",function(e){ keys[e.key.toLowerCase()]=false; });
 $("repairBtn").addEventListener("click",doRepair);
 $("paintBtn").addEventListener("click",function(){doPaint();});
 $("raceBtn").addEventListener("click",startRace);
+$("onlineBtn").addEventListener("click",function(){ audio(); openOnline(); });
+$("onlineClose").addEventListener("click",closeOnline);
+$("onlineMakeBtn").addEventListener("click",onlineMake);
+$("onlineJoinBtn").addEventListener("click",onlineJoin);
+$("onlineCodeIn").addEventListener("keydown",function(e){ if(e.key==="Enter")onlineJoin(); e.stopPropagation(); });
+$("onlineCodeIn").addEventListener("keyup",function(e){ e.stopPropagation(); });
+$("onlineStart").addEventListener("click",function(){ netSend({t:"start"}); });
+$("onlineLeaveBtn").addEventListener("click",onlineLeave);
 $("trackBtn").addEventListener("click",function(){ doTrack(); });
 $("carBtn").addEventListener("click",function(){ audio(); doCar(); });
 $("rivalsBtn").addEventListener("click",function(){ doRivals(); });
@@ -3077,7 +3262,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
-/* ---------- WebXR: Enter VR on Meta Quest (VR BEST v19) ---------- */
+/* ---------- WebXR: Enter VR on Meta Quest (VR BEST v20) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -3088,14 +3273,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR BEST v19) so a failure can be read back
+   and are logged on screen (VR BEST v20) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR BEST v19\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v20\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -3226,12 +3411,12 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR BEST v19 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v20 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v19 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v20 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
@@ -3245,7 +3430,7 @@ renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.displ
       session.updateTargetFrameRate(72).catch(function(){}); }catch(e){}
   startSteady();
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR BEST v19 session started · inputs: "+vrDebug.sources);
+  xrNote("VR BEST v20 session started · inputs: "+vrDebug.sources);
   if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
 renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0; endSteady(); checkMenuPause(); resumeWait=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
@@ -3311,7 +3496,7 @@ function updateRivals(dt,frozen){
   putOnRoad(finishArch,0,0,race.dist-track().len,true); finishArch.visible=track().len-race.dist<200;
 }
 function updateDrive(dt){
-  if(menuPaused)return; /* v19: clock, rivals and your car all stand still */
+  if(menuPaused){ if(onlineRace())sendPos(dt); return; } /* v19: clock, rivals and your car all stand still; v20: online, the server still hears from you */
   if(resumeWait>0){ resumeWait-=dt; var left=Math.ceil(resumeWait);
     if(resumeWait<=0)toast("▶ GO!",900);
     else if(left!==resumeCount){ resumeCount=left; toast("▶ "+left+"…",1100); beep(523,.12,"square",.08); }
@@ -3319,16 +3504,18 @@ function updateDrive(dt){
   /* v7: 3-2-1-GO. Time to look around, find the wheel and rev the engine.
      On a keyboard, touching a driving key skips it. */
   if(state.countdown>0){
-    if(!renderer.xr.isPresenting&&(state.steer||["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].some(function(k){return keys[k];})))state.countdown=0;
+    if(!renderer.xr.isPresenting&&!onlineRace()&&(state.steer||["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].some(function(k){return keys[k];})))state.countdown=0;
+    else if(onlineRace())state.countdown=Math.max(0,(net.startAt-serverNow())/1000); /* v20: online, GO is the server's start time, however slow the frames */
     else state.countdown-=dt;
     var cnt=Math.ceil(state.countdown);
     if(state.countdown<=0){ toast("🏁 GO!",900); beep(1046,.35,"square",.1); hapticAll(.6,120); }
     else if(cnt!==lastCount){ lastCount=cnt; if(cnt<=3){ beep(523,.12,"square",.08); hapticAll(.2,40); toast(String(cnt)+"…",900); } }
   } else if(state.race)state.race.time+=dt; else state.driveTime-=dt;
   var frozen=state.countdown>0, race=state.race;
-  if(state.driveTime<=0||(race&&(race.dist>=track().len||race.time>track().len/10))){ endDrive(!race||race.dist>=track().len); return; } /* parking until time runs out earns nothing */
+  if(race&&race.online&&race.time>track().len/10+15){ toast("📡 No result from the race server.",2600); endDrive(false); return; } /* v20: online, the server ends the race */
+  if(state.driveTime<=0||(race&&!race.online&&(race.dist>=track().len||race.time>track().len/10))){ endDrive(!race||race.dist>=track().len); return; } /* parking until time runs out earns nothing */
   var feel=driveFeel();
-  var bonus=(race?(boostOn("flames")?2.5:0)+race.draft+hillPull(race.dist):0)+feel.top, pickup=(boostOn("bolt")?1.4:1)*feel.accel;
+  var bonus=(race?(race.online?0:(boostOn("flames")?2.5:0)+race.draft)+hillPull(race.dist):0)+feel.top, pickup=(boostOn("bolt")&&!onlineRace()?1.4:1)*feel.accel; /* v20: no boosts or slipstream online */
   var target=state.steer;
   if(Math.abs(vrSteerX)>.15)target=Math.max(-1,Math.min(1,vrSteerX));
   if(keys["arrowleft"]||keys["a"])target=-1;
@@ -3366,7 +3553,7 @@ function updateDrive(dt){
   if(race){ /* a curve pulls the car to the outside, but never off the road by itself */
     var pull=-sumBends(track().turns,race.dist)[2]*speed*speed*.22, room=2.9-state.carX*(pull<0?-1:1);
     state.carX+=pull*Math.max(0,Math.min(1,room))*dt;
-    updateRivals(dt,frozen); }
+    if(race.online)updateRemote(dt,frozen); else updateRivals(dt,frozen); }
   driveCar.position.x=state.carX;
   driveCar.rotation.y=-state.steerAngle*.1;
   if(presentingVR){ /* comfort: cockpit stays rock-steady around your head */
@@ -3439,7 +3626,9 @@ function animate(frameT){
       if(lastFrameT!=null&&frameT>lastFrameT)watchFrames(seen?(frameT-lastFrameT)/1000:1,xs&&xs.frameRate); lastFrameT=frameT;
       fpsAvg+=(1/rawDt-fpsAvg)*.02;
       if(frameCount%144===0&&state.mode==="garage")refreshDebugBoard(); }
-    if(state.mode==="drive") updateDrive(dt);
+    if(state.mode==="drive"){ updateDrive(dt);
+      /* v20: online, a slow frame is caught up in small steps, so a slow device's car is not slower in real time */
+      for(var catchUp=Math.min(rawDt,.3)-dt;catchUp>1e-4&&state.mode==="drive"&&onlineRace();catchUp-=.05)updateDrive(Math.min(.05,catchUp)); }
     // camera: garage orbit, or driver-seat POV on the road
     var rumble=(state.mode==="drive")?Math.sin(elapsed*31)*.006*(state.speed/26):0;
     if(renderer.xr.isPresenting){
@@ -3506,7 +3695,7 @@ useDriveCar(state.car);
 setDriveScene(false);
 refreshHUD();
 refreshDebugBoard();
-window.__garageVR={get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
+window.__garageVR={net:net,netMessage:netMessage,netConnect:netConnect,openOnline:openOnline,onlineMake:onlineMake,onlineJoin:onlineJoin,remoteAt:remoteAt,serverNow:serverNow,onlinePlace:onlinePlace,updateRemote:updateRemote,get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
   roadProps:roadProps,roadShared:roadShared,setMood:setMood,get mood(){return mood;},LOOK:LOOK,neonSign:neonSign,neonTube:neonTube,glowPool:glowPool,neonFloorGlow:neonFloorGlow,
   shinyFloor:shinyFloor,captureRoom:captureRoom,updateLook:updateLook,get roomEnv(){return roomEnv;},lookSample:lookSample,garageFloor:floor,updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
   get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
