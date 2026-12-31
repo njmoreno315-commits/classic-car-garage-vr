@@ -144,7 +144,7 @@
       <li><b>Drive any car you collect.</b> Point at a car you own (or tap the <b>Car</b> button) to pick it for Drive Test and races. Each one feels different: the pickup starts quick and is happy on the dirt, the sedan is smooth but slow to turn, the hot rod is fastest and twitchy.</li>
       <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. The <b>rivals</b> button makes them easy, normal or hard: harder pays more. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
-    <p id="xrDebug">Version 23</p>
+    <p id="xrDebug">Version 24</p>
   </div>
 </div>
 
@@ -155,7 +155,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v23", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v24", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -174,8 +174,8 @@ var state={coins:50,xp:0,level:1,repairs:0,paint:0,mode:"garage",driveTime:0,dri
 /* v8 decals. Boost lasts 3 finished races, then recharges with coins.
    Everything here is earned in the game: nothing uses real money. */
 var DECALS=[
- {id:"flames", name:"Desert Flames", icon:"🔥",cost:120,perk:"Higher top speed"},
- {id:"bolt",   name:"Thunder Bolt",  icon:"⚡",cost:120,perk:"Quicker pickup"},
+ {id:"flames", name:"Desert Flames", icon:"🔥",cost:120,hp:25,perk:"+25 HP: higher top speed"},
+ {id:"bolt",   name:"Thunder Bolt",  icon:"⚡",cost:120,perk:"+40% pickup: quicker start"},
  {id:"checker",name:"Checker Dash",  icon:"🏁",cost:90, perk:"Stronger draft"},
  {id:"stars",  name:"Lucky Stars",   icon:"⭐",cost:90, perk:"Wider coin grab"}
 ];
@@ -221,6 +221,17 @@ function racePay(list,place){ return Math.round(list[place-1]*track().pay*rivalL
 function firstPrize(){ return "1st place: "+racePay(RACE_XP,1)+" XP + "+racePay(RACE_COINS,1)+" 🪙"; }
 function decalById(id){ return DECALS.filter(function(d){return d.id===id;})[0]||null; }
 function rechargeCost(d){ return d.cost/2; }
+/* v24 horsepower. The number is the car's real top speed, not decoration: every 10 HP is
+   1 m/s (about 2 mph) of top speed, HP_BASE is the Arroyo Custom. Desert Flames adds its HP in solo races. */
+var HP_BASE=250, HP_PER_MS=10, CAR_HP={kustom:250,sedan:265,pickup:235,hotrod:275};
+function carHP(kind){ return CAR_HP[kind||state.car]; }
+function decalHP(){ var d=decalById(state.decal); return d&&d.hp&&boostOn(d.id)?d.hp:0; }
+function raceHP(){ return carHP(driveKind)+decalHP(); }
+function hpText(kind){ return "🐎 "+carHP(kind)+" HP"; }
+/* the line on the dashboard: what you drive with, and where the extra comes from */
+function hpLine(){ var add=decalHP(), d=decalById(state.decal);
+  if(state.race&&state.race.online)return "🐎 "+carHP(driveKind)+" HP · decals off";
+  return "🐎 "+raceHP()+" HP"+(add?" ("+d.icon+"+"+add+")":""); }
 function boostOn(id){ return state.race&&!state.race.online&&state.decal===id&&(state.decals[id]||0)>0; } /* v20: no boosts in friend races */
 var collectibles=[]; // {group,name,cost,owned,label}
 
@@ -1668,7 +1679,7 @@ COLLECT_DEFS.forEach(function(def){
   var veil=new THREE.Mesh(new THREE.SphereGeometry(2.9,14,10),
     new THREE.MeshBasicMaterial({color:0x8fa3b8,transparent:true,opacity:.13,depthWrite:false}));
   veil.scale.set(1,.62,1); veil.position.copy(car.position); veil.position.y=1.1; scene.add(veil);
-  var label=textSprite("🔒 "+def.year+" "+def.name+"\nCollect for 🪙 "+def.cost,{fs:54,scale:.0032});
+  var label=textSprite("🔒 "+def.year+" "+def.name+"\n"+hpText(def.kind)+" · Collect for 🪙 "+def.cost,{fs:54,scale:.0032});
   label.position.set(def.pos[0],3.15,def.pos[2]); scene.add(label);
   var entry={group:car,veil:veil,label:label,name:def.year+" "+def.name,cost:def.cost,owned:false,kind:def.kind};
   car.traverse(function(o){ o.userData.action={type:"collect",entry:entry}; });
@@ -1962,14 +1973,16 @@ var driveHud=new THREE.Group(); driveCar.add(driveHud);
    Every car trades one strength for a weakness, so no car is simply best. */
 var CAR_SPECS={
  kustom:{icon:"⚡",eye:[-.38,1.40,.30],decal:{x:1.035,y:.66,z:-.02,hy:1.18,hz:-1.85},
-   feel:{top:0,accel:1,steer:1,shoulder:15,pitch:1,rumble:1},blurb:"V8 cruiser: good at everything"},
+   feel:{accel:1,steer:1,shoulder:15,pitch:1,rumble:1},blurb:"V8 cruiser: good at everything"},
  sedan:{icon:"🚙",eye:[-.38,1.48,.30],decal:{x:.99,y:.78,z:-.6,hy:1.215,hz:-1.8},
-   feel:{top:1.5,accel:.65,steer:.8,shoulder:15,pitch:.9,rumble:.6},blurb:"Long and smooth: a bit faster, slow to steer"},
+   feel:{accel:.65,steer:.8,shoulder:15,pitch:.9,rumble:.6},blurb:"Long and smooth: a bit faster, slow to steer"},
  pickup:{icon:"🛻",eye:[-.38,1.42,.38],decal:{x:.86,y:.8,z:.04,hy:1.27,hz:-1.75},
-   feel:{top:-1.5,accel:1.25,steer:.9,shoulder:22,pitch:.75,rumble:1.6},blurb:"Tough truck: quick start, lower top speed, happy on the dirt"},
+   feel:{accel:1.25,steer:.9,shoulder:22,pitch:.75,rumble:1.6},blurb:"Tough truck: quick start, lower top speed, happy on the dirt"},
  hotrod:{icon:"🔥",eye:[-.34,1.63,1.48],decal:{x:.77,y:.9,z:-1.0},
-   feel:{top:2.5,accel:1.4,steer:1.3,shoulder:12,pitch:1.3,rumble:1.3},blurb:"Light and fast: top speed, twitchy steering, hates the dirt"}
+   feel:{accel:1.4,steer:1.3,shoulder:12,pitch:1.3,rumble:1.3},blurb:"Light and fast: top speed, twitchy steering, hates the dirt"}
 };
+/* top speed comes from the HP, so the number on screen is the one the car drives with */
+Object.keys(CAR_SPECS).forEach(function(k){ CAR_SPECS[k].feel.top=(CAR_HP[k]-HP_BASE)/HP_PER_MS; });
 var driveBodies={},driveShift=0,driveKind="kustom",drivePaint=null;
 function carName(kind){ if(kind==="kustom")return "Arroyo Custom";
   var d=COLLECT_DEFS.filter(function(c){return c.kind===kind;})[0]; return d?d.name:kind; }
@@ -2075,7 +2088,7 @@ function drawDashText(){ dashText.userData.redraw(dashLabel()); onWindshieldBar(
 function raceSize(){ return onlineRace()?net.count:4; }
 function racePlace(){ if(onlineRace())return onlinePlace(); return 1+rivals.filter(function(r){return r.dist>state.race.dist;}).length; }
 function dashLabel(){ if(state.race)return "🏆 "+racePlace()+"/"+raceSize()+"   🏁 "+Math.min(100,Math.floor(state.race.dist/track().len*100))+"%   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph"+
-    "\n⏱ "+fmtTime(state.race.time).replace(/\.\d$/,"")+(myBests()[track().id]?"   ⭐ "+bestText():"");
+    "\n⏱ "+fmtTime(state.race.time).replace(/\.\d$/,"")+"   "+hpLine()+(myBests()[track().id]?"   ⭐ "+bestText():"");
   return "⏱ "+Math.ceil(Math.max(0,state.driveTime))+"s   🪙 +"+state.driveCoins+"   🚗 "+Math.round(state.speed*2.3)+" mph  ⚙"+driveGear; }
 
 /* ---------- game logic ---------- */
@@ -2102,7 +2115,7 @@ function refreshHUD(){
   $("driveBtn").textContent=state.mode==="drive"?"↩ Back to Garage":"🏁 Drive Test";
   refreshDebugBoard();
   var inDrive=state.mode==="drive";
-  $("carBtn").classList.toggle("hidden",inDrive); $("carBtn").textContent=CAR_SPECS[state.car].icon+" Car: "+carName(state.car)+(ownedCars().length>1?" · next ▶":"");
+  $("carBtn").classList.toggle("hidden",inDrive); $("carBtn").textContent=CAR_SPECS[state.car].icon+" Car: "+carName(state.car)+" · "+carHP()+" HP"+(ownedCars().length>1?" · next ▶":"");
   if(!inDrive)refreshCarLabels();
   $("raceBtn").classList.toggle("hidden",inDrive); $("onlineBtn").classList.toggle("hidden",inDrive||!onlineAvailable()); $("onlineBtn").textContent=inRoom()?"👥 Room "+net.room.code:"👥 Race friends"; $("trackBtn").classList.toggle("hidden",inDrive); $("rivalsBtn").classList.toggle("hidden",inDrive); $("shopBtn").classList.toggle("hidden",inDrive);
   $("chestBtn").classList.toggle("hidden",inDrive||!state.chests);
@@ -2187,7 +2200,7 @@ function loadGame(){
     if(decalById(d.decal)&&state.decals[d.decal]!=null)state.decal=d.decal;
     var n=num(d.repairs,5); while(state.repairs<n)repairVisual(REPAIRS[state.repairs++].id);
     (Array.isArray(d.owned)?d.owned:[]).forEach(function(o,i){ var e=collectibles[i]; if(o===true&&e){ e.owned=true; e.veil.visible=false;
-      e.label.userData.redraw("⭐ "+e.name+"\nIn your collection!"); } });
+      e.label.userData.redraw("⭐ "+e.name+"\nIn your collection! "+hpText(e.kind)); } });
     if(CAR_SPECS[d.car]&&carOwned(d.car))state.car=d.car; carLabelKey=""; /* only a car you really own */
     applyPaint(); drivePaint.color.set(PAINTS[state.paint]); applyDecal();
   } }catch(e){ if(window.console)console.warn("save not loaded",e); }
@@ -2243,7 +2256,7 @@ function selectCar(kind){
   if(state.mode!=="garage"||!CAR_SPECS[kind])return;
   if(!carOwned(kind)){ toast("🔒 Collect the "+carName(kind)+" first!"); beep(220,.25,"sawtooth",.07); return; }
   state.car=kind; useDriveCar(kind);
-  toast(CAR_SPECS[kind].icon+" "+carName(kind)+" is your car!\n"+CAR_SPECS[kind].blurb+"\n"+track().icon+" "+track().name+": "+bestText(null,kind),3200);
+  toast(CAR_SPECS[kind].icon+" "+carName(kind)+" is your car! "+hpText(kind)+"\n"+CAR_SPECS[kind].blurb+"\n"+track().icon+" "+track().name+": "+bestText(null,kind),3200);
   beep(660,.1,"triangle",.1); setTimeout(function(){beep(988,.16,"triangle",.1)},100); hapticAll(.3,60); refreshHUD();
 }
 function doCar(){ var list=ownedCars(); selectCar(list[(list.indexOf(state.car)+1)%list.length]); }
@@ -2251,7 +2264,7 @@ var carLabelKey="";
 function refreshCarLabels(){
   var key=state.car+"|"+state.repairs+"|"+collectibles.map(function(e){return e.owned?1:0;}).join("");
   if(key===carLabelKey)return; carLabelKey=key;
-  var tag=function(k){ return state.car===k?"🏁 Your drive car":"Point here to drive it"; };
+  var tag=function(k){ return (state.car===k?"🏁 Your drive car":"Point here to drive it")+" · "+hpText(k); };
   starterLabel.userData.redraw("⚡ ARROYO CUSTOM ⚡\n"+(state.repairs<5?"Your starter car!":tag("kustom")));
   collectibles.forEach(function(e){ if(e.owned)e.label.userData.redraw("⭐ "+e.name+"\n"+tag(e.kind)); });
 }
@@ -2260,7 +2273,7 @@ function doCollect(entry){
   if(entry.owned){ selectCar(entry.kind); return; }
   if(state.coins<entry.cost){ toast("Need 🪙 "+entry.cost+" for the "+entry.name+"\nYou have 🪙 "+state.coins+" — repair & drive to earn more!",3000); beep(220,.25,"sawtooth",.07); return; }
   state.coins-=entry.cost; entry.owned=true; entry.veil.visible=false; var up=addXP(60);
-  entry.label.userData.redraw("⭐ "+entry.name+"\nIn your collection!");
+  entry.label.userData.redraw("⭐ "+entry.name+"\nIn your collection! "+hpText(entry.kind));
   toast("🎉 Collected the "+entry.name+"!"+up); jingle(); spinStarter(); refreshHUD();
 }
 /* v6: only one "place" renders at a time. The garage is 70 m from the
@@ -2438,7 +2451,8 @@ function startDrive(asRace){
   rig.position.set(ROAD_X-.38,xrHeightOffset,.3); rig.rotation.set(0,0,0);
   steerL3d.visible=steerR3d.visible=dashText.visible=soundBtn3d.visible=exitBtn3d.visible=true;
   $("steerL").classList.remove("hidden"); $("steerR").classList.remove("hidden");
-  toast(leftRoom+(renderer.xr.isPresenting?"🏁 Look at the road!\nSQUEEZE the wheel to steer\nRIGHT trigger GAS · LEFT trigger BRAKE":"🏁 You're in the driver seat! Steer with A/D or ◀ ▶ · W/S gas & brake"),3000); beep(523,.15,"square",.1); setTimeout(function(){beep(1046,.3,"square",.1)},180);
+  var hpStart=state.race?"\n"+hpLine()+(decalHP()?" = "+carHP(driveKind)+" + "+decalHP()+" from the decal":""):"";
+  toast(leftRoom+(renderer.xr.isPresenting?"🏁 Look at the road!\nSQUEEZE the wheel to steer\nRIGHT trigger GAS · LEFT trigger BRAKE":"🏁 You're in the driver seat! Steer with A/D or ◀ ▶ · W/S gas & brake")+hpStart,3000); beep(523,.15,"square",.1); setTimeout(function(){beep(1046,.3,"square",.1)},180);
   refreshHUD();
 }
 /* completed=true only when the drive or race ran to its end: leaving early
@@ -3549,7 +3563,7 @@ function updateDrive(dt){
   if(race&&race.online&&race.time>track().len/10+15){ toast("📡 No result from the race server.",2600); endDrive(false); return; } /* v20: online, the server ends the race */
   if(state.driveTime<=0||(race&&!race.online&&(race.dist>=track().len||race.time>track().len/10))){ endDrive(!race||race.dist>=track().len); return; } /* parking until time runs out earns nothing */
   var feel=driveFeel();
-  var bonus=(race?(race.online?0:(boostOn("flames")?2.5:0)+race.draft)+hillPull(race.dist):0)+feel.top, pickup=(boostOn("bolt")&&!onlineRace()?1.4:1)*feel.accel; /* v20: no boosts or slipstream online */
+  var bonus=(race?(race.online?0:decalHP()/HP_PER_MS+race.draft)+hillPull(race.dist):0)+feel.top, pickup=(boostOn("bolt")&&!onlineRace()?1.4:1)*feel.accel; /* v20: no boosts or slipstream online */
   var target=state.steer;
   if(Math.abs(vrSteerX)>.15)target=Math.max(-1,Math.min(1,vrSteerX));
   if(keys["arrowleft"]||keys["a"])target=-1;
