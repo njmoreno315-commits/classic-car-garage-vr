@@ -140,7 +140,7 @@
       <button id="vrBtn">🥽 ENTER VR</button>
       <button id="playBtn" class="secondary">▶ Play on this screen</button>
     </div>
-    <p id="xrDebug">VR BEST v20</p>
+    <p id="xrDebug">VR BEST v21</p>
     <p id="xrStatus">Checking for a VR headset…</p>
   </div>
 </div>
@@ -461,7 +461,7 @@ function bakeStatic(root){
       b.src.forEach(function(c){ victims.push(c); });
     });
     victims.forEach(function(c){ if(c.parent)c.parent.remove(c); });
-  }catch(err){ if(window.console)console.warn("[VR BEST v20] bake skipped",err); }
+  }catch(err){ if(window.console)console.warn("[VR BEST v21] bake skipped",err); }
   return root;
 }
 
@@ -771,7 +771,7 @@ function captureRoom(at){
     var rt=pm.fromScene(scene,.02,.1,120,{size:256,position:at||new THREE.Vector3(0,1.6,-2.5)});
     var old=roomEnv; roomEnv=rt.texture; LOOK_SHINY.forEach(function(m){ m.envMap=roomEnv; m.needsUpdate=true; }); pm.dispose();
     scene.environment=envWas===old&&old?roomEnv:envWas; scene.environmentIntensity=intWas; if(old)old.dispose();
-    return true; }catch(e){ if(window.console)console.warn("[VR BEST v20] room capture skipped",e); return false; }
+    return true; }catch(e){ if(window.console)console.warn("[VR BEST v21] room capture skipped",e); return false; }
 }
 /* neon flickers on once, about a second after the game starts, then holds steady with a faint hum */
 function updateLook(t){
@@ -1812,7 +1812,7 @@ function placeToast(){
   if(home===driveHud)onWindshieldBar(vrToast); else placeInFront(vrToast,2.4,.25);
   dashText.visible=state.mode==="drive"&&!vrToast.visible; /* they share the spot */
 }
-var vrDebugBoard=textSprite("VR BEST v20",{fs:44,scale:.0021});
+var vrDebugBoard=textSprite("VR BEST v21",{fs:44,scale:.0021});
 /* v7: fixed in the world between the panel and the swatches. Riding on the
    rig put it (and the toasts) ~1.5 m too high in "local" tracking. */
 vrDebugBoard.position.set(0,.72,4.7); vrDebugBoard.visible=false; scene.add(vrDebugBoard);
@@ -2483,7 +2483,7 @@ function handleAction(a){
   else if(a.type==="exitDrive"){ if(state.mode==="drive"){ if(onlineRace()&&state.race.waiting){ toast("🏁 You finished! Your result is on its way…",1800); return; } endDrive(); } }
 }
 
-/* ---------- input: controllers, gaze, mouse/touch (VR BEST v20) ---------- */
+/* ---------- input: controllers, gaze, mouse/touch (VR BEST v21) ---------- */
 /* Why v3 felt dead in the headset: pickFrom raycast the button groups
    recursively, which includes their text Sprites. Three.js Sprite.raycast
    throws when raycaster.camera is unset, so every trigger pull crashed
@@ -2506,7 +2506,7 @@ function pickFrom(origin,dir){
       if(o.userData.action&&isShown(o))
         return {action:o.userData.action,point:hits[i].point,object:o,
                 root:o.userData.actionRoot||o,distance:hits[i].distance}; }
-  }catch(err){ if(window.console)console.error("[VR BEST v20] pick failed",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v21] pick failed",err); }
   return null;
 }
 function actionLabel(a){
@@ -2526,7 +2526,7 @@ function actionLabel(a){
   if(a.type==="sound")return "SOUND";
   return a.type;
 }
-/* ---- VR BEST v20 debug state: shown on the in-world board + HTML log ---- */
+/* ---- VR BEST v21 debug state: shown on the in-world board + HTML log ---- */
 var vrDebug={sources:"0",lastPress:"—",lastVia:"—",hover:"—"};
 var vrDebugShown="";
 function refreshDebugBoard(){
@@ -2534,7 +2534,7 @@ function refreshDebugBoard(){
   var txt=(next?"👈 Point at 🔧 "+next.label.toUpperCase()+" and pull the TRIGGER":"👈 Point at 🏆 RACE and pull the TRIGGER")+
     "\nPoint at the floor + TRIGGER = jump · Decals on your right, chest on your left"+
     "\nLeft stick walk · Right stick turn · B/Y = start spot"+
-    "\nVR BEST v20 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
+    "\nVR BEST v21 · controllers: "+vrDebug.sources+" · "+Math.round(fpsAvg)+" fps"+
     "\n"+qualityText()+
     "\nHands off the sticks, this should say 0: "+stickText()+
     "\nLast press: "+vrDebug.lastPress+(vrDebug.lastVia!=="—"?" ("+vrDebug.lastVia+")":"");
@@ -2617,7 +2617,7 @@ function pressFromRay(origin,dir,handedness,via){
   vrDebug.lastPress=hit?actionLabel(hit.action):(spot?"JUMP":"miss (nothing there)");
   vrDebug.lastVia=via||"trigger";
   refreshDebugBoard();
-  if(window.console)console.log("[VR BEST v20] press via "+vrDebug.lastVia+
+  if(window.console)console.log("[VR BEST v21] press via "+vrDebug.lastVia+
     " hand="+(handedness||"?")+" -> "+vrDebug.lastPress);
   if(hit){ flashRoot(hit.root); haptic(sourceFor(handedness),.45,45); handleAction(hit.action); }
   else if(spot){ jumpTo(spot); haptic(sourceFor(handedness),.35,40); }
@@ -2712,10 +2712,10 @@ for(var ci2=0;ci2<2;ci2++){
     });
     c.addEventListener("selectend",function(){});
     c.addEventListener("connected",function(e){
-      if(window.console)console.log("[VR BEST v20] controller connected:",
+      if(window.console)console.log("[VR BEST v21] controller connected:",
         e&&e.data&&e.data.handedness,e&&e.data&&e.data.targetRayMode); });
     c.addEventListener("disconnected",function(){
-      if(window.console)console.log("[VR BEST v20] controller disconnected"); });
+      if(window.console)console.log("[VR BEST v21] controller disconnected"); });
   })(ctrl);
   rig.add(ctrl); controllers.push(ctrl);
   var grip=renderer.xr.getControllerGrip(ci2); /* v16: the glove hands below replace the old handle-and-ring stand-in */
@@ -2772,7 +2772,7 @@ function attachSessionInput(session){
   session.addEventListener("visibilitychange",checkMenuPause);
   session.addEventListener("inputsourceschange",function(){
     vrDebug.sources=describeSources(session); refreshDebugBoard();
-    xrNote("VR BEST v20 inputs changed: "+vrDebug.sources);
+    xrNote("VR BEST v21 inputs changed: "+vrDebug.sources);
   });
   session.addEventListener("end",function(){
     vrDebug.sources="0"; refreshDebugBoard(); });
@@ -2818,13 +2818,15 @@ function hapticAll(intensity,ms){
   var s=renderer.xr.getSession(); if(!s||!s.inputSources)return;
   for(var i=0;i<s.inputSources.length;i++)haptic(s.inputSources[i],intensity,ms);
 }
+/* v21: two controllers that both report "none" are still two controllers (one press was counted for both) */
+function handKey(src,i){ return src.handedness&&src.handedness!=="none"?src.handedness:"src"+i; }
 function pollSources(sources,getRay){
   vrMove={x:0,y:0}; vrTurnX=0; vrSteerX=0; vrThrottleY=0; vrGas=0; vrBrake=0; vrPedals=false;
   if(!sources)return;
   var seen={},gasHand=false;
   for(var i=0;i<sources.length;i++){
     var src=sources[i],gp=src.gamepad; if(!gp)continue;
-    var hand=src.handedness||("src"+i); seen[hand]=true;
+    var hand=handKey(src,i); seen[hand]=true;
     var stick=readStick(gp);
     if(Math.abs(stick.x)>Math.abs(vrSteerX))vrSteerX=stick.x;
     if(Math.abs(stick.y)>Math.abs(vrThrottleY))vrThrottleY=stick.y;
@@ -2918,7 +2920,7 @@ function updateWheelGrab(sources){
   var sum=0,n=0,live={},near={};
   for(var i=0;i<sources.length;i++){
     var src=sources[i],gp=src.gamepad; if(!gp&&!src.hand)continue;
-    var hand=src.handedness||("src"+i);
+    var hand=handKey(src,i);
     var wp=gripWorld(src); if(!wp)continue;
     var lp=mount.worldToLocal(wp);
     var close=Math.sqrt(lp.x*lp.x+lp.y*lp.y)<.42&&Math.abs(lp.z)<.32;
@@ -3200,7 +3202,7 @@ function updateVRInput(dt){
     if(state.mode==="garage"){
       applyGarageStick(vrMove,vrTurnX,dt,rigYaw+localHeadYaw());
     }
-  }catch(err){ if(window.console)console.error("[VR BEST v20] updateVRInput",err); }
+  }catch(err){ if(window.console)console.error("[VR BEST v21] updateVRInput",err); }
 }
 // mouse / touch: drag to orbit (garage), tap to press
 var orbit={theta:0,phi:1.36,dist:(innerWidth<620?14:11.5),dragging:false,moved:0,lx:0,ly:0};
@@ -3262,7 +3264,7 @@ $("soundBtn").addEventListener("click",function(){ audio(); setMuted(!soundMuted
 $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classList.add("hidden"); state.started=true;
   toast("🔧 Tap REPAIR to fix the Arroyo Custom!"); });
 
-/* ---------- WebXR: Enter VR on Meta Quest (VR BEST v20) ---------- */
+/* ---------- WebXR: Enter VR on Meta Quest (VR BEST v21) ---------- */
 /* Audit notes (v3): the bundled three.min.js core never requests a
    session itself (no VR button helper or session-init in the build),
    and this page asks for no required-features anywhere. The one library
@@ -3273,14 +3275,14 @@ $("playBtn").addEventListener("click",function(){ audio(); $("overlay").classLis
    Attempt 1 below is a bare, zero-options request made synchronously
    inside the tap, so Quest sees the simplest possible session request
    while the user gesture is still live. Later attempts are fallbacks
-   and are logged on screen (VR BEST v20) so a failure can be read back
+   and are logged on screen (VR BEST v21) so a failure can be read back
    attempt by attempt. */
 var xrSupported=false;
 var xrLog=[];
 function setXRStatus(msg){ $("xrStatus").textContent=msg; }
 function xrNote(line){
   xrLog.push(line); if(xrLog.length>28)xrLog.splice(0,xrLog.length-28);
-  setXRStatus("VR BEST v20\n"+xrLog.join("\n"));
+  setXRStatus("VR BEST v21\n"+xrLog.join("\n"));
 }
 function xrErrText(err){
   if(!err)return "unknown error";
@@ -3382,7 +3384,7 @@ function tryEnterVR(attempts,index){
   });
 }
 function enterVR(){
-  if(xrStarting)return;
+  if(xrStarting||renderer.xr.isPresenting)return; /* v21: a second Enter VR while in VR is ignored */
   if(!navigator.xr||!navigator.xr.requestSession){
     toast("🥽 Open this link in the Quest Browser on the Meta Quest,\nthen tap Enter VR!",3600);
     $("overlay").classList.remove("hidden");
@@ -3411,31 +3413,36 @@ function enterVR(){
   started.then(function(type){
     xrStarting=false; setVRButtonsStarting(false);
     $("overlay").classList.add("hidden"); state.started=true;
-    xrNote("✅ VR started ("+type+" tracking). VR BEST v20 inputs: "+vrDebug.sources);
+    xrNote("✅ VR started ("+type+" tracking). VR BEST v21 inputs: "+vrDebug.sources);
     toast("🥽 You're in! Point a ray at REPAIR and pull the trigger!");
   }).catch(function(err){
     xrStarting=false; setVRButtonsStarting(false); xrHeightOffset=0;
     toast("VR didn't start — tap ENTER VR to try again.",3600);
-    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v20 attempt lines above.");
+    xrNote("VR didn't start. Tap ENTER VR to try again. If it keeps happening, close this tab, reopen the link in Quest Browser, and make sure your boundary is set up — or tap “Play on this screen”. Please read back the VR BEST v21 attempt lines above.");
     $("overlay").classList.remove("hidden");
   });
 }
 $("vrBtn").addEventListener("click",enterVR);
 $("vrBtn2").addEventListener("click",enterVR);
+/* v21: the headset's own "reset view" moves the origin, so find the seat (or the start spot) again */
+function viewReset(){ if(state.mode==="drive"){ seatFromGaze=false; seatCalib=null; seatCalibWait=3; } else spawnWait=4; }
 renderer.xr.addEventListener("sessionstart",function(){ $("reticle").style.display="none";
   rigYaw=0; spawnWait=4;
   var session=renderer.xr.getSession(); if(session)attachSessionInput(session);
   try{ var rates=session&&session.supportedFrameRates; /* v7: ask for a steady 72 Hz */
     if(rates&&session.updateTargetFrameRate&&Array.from(rates).indexOf(72)>=0)
       session.updateTargetFrameRate(72).catch(function(){}); }catch(e){}
+  try{ var space=renderer.xr.getReferenceSpace(); if(space&&space.addEventListener)space.addEventListener("reset",viewReset); }catch(e){}
   startSteady();
   vrDebug.sources=describeSources(session); refreshDebugBoard();
-  xrNote("VR BEST v20 session started · inputs: "+vrDebug.sources);
+  xrNote("VR BEST v21 session started · inputs: "+vrDebug.sources);
   if(state.mode==="drive"){ seatCalib=null; seatCalibWait=3; } else rig.position.set(0,xrHeightOffset,8.2); rig.rotation.set(0,0,0); });
 renderer.xr.addEventListener("sessionend",function(){ xrHeightOffset=0; endSteady(); checkMenuPause(); resumeWait=0;
   vrSteerX=0; vrMove={x:0,y:0}; vrTurnX=0; padPrev={};
   vrGas=0; vrBrake=0; vrThrottleY=0; wheelGrabs={}; vrWheelSteer=null; vrPedals=false; exitHeld={};
-  jumpMarker.visible=false; wheelGlow.visible=false; blink=0; updateComfort(1,false);
+  jumpMarker.visible=false; wheelGlow.visible=false; blink=0; updateComfort(1,false); fitScreen();
+  /* v21: a race used to run on with nobody driving. It ends here; the coins are kept and its result stays on screen */
+  if(state.mode==="drive"){ endDrive(); return; }
   toast("Back from VR — tap Enter VR to jump back in!"); });
 
 /* ---------- drive simulation ---------- */
@@ -3676,10 +3683,12 @@ try{ var qm=/[?&]mood=(\w+)/.exec(location.search); if(qm&&MOODS[qm[1]])setMood(
 captureRoom(); /* v17: one picture of the garage for the shiny floor */
 applyRoomLight();
 renderer.setAnimationLoop(animate);
-addEventListener("resize",function(){
+/* v21: the headset owns the picture while in VR, so a resize then is skipped; sessionend calls this again (the picture was stretched after VR) */
+function fitScreen(){ if(renderer.xr.isPresenting)return;
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
-});
+}
+addEventListener("resize",fitScreen);
 /* Only sizeable parts cast sun shadows: keeps the shadow pass cheap on
    phone/Quest while bodies, wheels and seats ground every car. */
 scene.traverse(function(o){
