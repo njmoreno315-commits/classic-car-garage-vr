@@ -1,0 +1,8 @@
+{
+  "name": "garage-race-server",
+  "private": true,
+  "description": "Local test server for private room-code races. Not deployed anywhere.",
+  "type": "module",
+  "scripts": { "start": "node race-server.mjs", "test": "node --test" },
+  "dependencies": { "ws": "8.18.3" }
+}

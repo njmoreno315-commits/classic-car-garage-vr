@@ -5,7 +5,7 @@ Goal: a multiplayer classic car racing game for players 13 and up that earns rev
 ## Steps
 - [ ] 1. Driving feels good on a real Quest (v8 tested by Joey Dec 27: driving, steering and colors work. v9 fixes the hidden messages and the joystick. v15 fixes the v11 report: drifting while standing still, spinning collected cars, slowing down on full gas. Waiting for a retest)
 - [ ] 2. Solo races, XP, decals with boosts, free chests, saved progress (v8)
-- [ ] 3. Private races by room code, no chat. **Needs Joey: choose and pay for a server**
+- [ ] 3. Private races by room code, no chat. **Needs Joey: choose and pay for a server** (v20: rooms, races and a local test server are built, see `server/README.md`; nothing is hosted)
 - [ ] 4. Accounts and progress stored online so it cannot be faked. **Needs Joey: privacy review**
 - [ ] 5. Meta Horizon Store version with purchases: decals, paint, wheels, car packs, 7-Day Race Pass with double XP. **Needs Joey: store account and legal review**
 
