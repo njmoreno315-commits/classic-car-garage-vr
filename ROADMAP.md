@@ -25,8 +25,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Pause the race and hide the hands when the headset menu opens, and say "Meta Quest" instead of "Oculus" (both from the store checklist) (v19). Needs a headset test
 - [x] Written plan for private races: server options, monthly cost, cheating risks ([docs/private-races-plan.md](docs/private-races-plan.md))
 - [x] Horsepower on every car, and the HP that Desert Flames adds, in the garage, shop and race. 10 HP = 1 m/s of real top speed (v24). Each decal's effect now has a test
-- [ ] Inside of the car: open up the blocks, working gauges, the driver's arms and hands on the wheel
-- [ ] Real floor height in VR (found in the ruflo test run): ask the headset instead of guessing 1.5 m, without lowering the garage view
+- [x] Inside of the Arroyo Custom, part 1: the body is hollow where the driver sits, with the floor, seat and pedals lowered into it (v25). Before, the driver sat on top of a solid body and the dash and floor hump looked like big blocks
 - [ ] Later release: manual gearbox option (Joey, Dec 31: nice to have, not needed)
 
 ## ChatGPT: design
@@ -36,3 +35,13 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
 - [ ] Easier to read decal shop and wall panel
 - [ ] Store artwork: icon and cover image, original art only
+- [ ] Inside of the car, part 2 (Joey asked Dec 31; handed from Claude to ChatGPT):
+  - Arroyo Custom: dash and door detail, chrome, gauge faces that read well in a headset. The cockpit is in `cockpit()`; with `topDown` true it is the drive car
+  - The other three cars still sit on top of a solid body, like the Arroyo did. Their cockpits are in `driveCockpit()`, and each car's body is a `bodyFromProfile` in `makeCar`. The Arroyo's fix in v25 shows how: a middle body piece whose profile dips to a floor, plus two thin full-height side walls
+  - Keep the driver's eye where it is (`SEAT_EYE`, 1.40 m) and the wheel where hands reach it in VR
+- [ ] Driver's arms and hands (Joey asked Dec 31; handed from Claude to ChatGPT):
+  - On a phone or computer, show gloved hands on the wheel at 10 and 2 that turn with it, with sleeves up to the shoulders
+  - In VR, the hands already show (v16). Add forearms from the wrist back toward the elbow. Upper arms near the face may be uncomfortable: try forearms first
+  - The glove hands are `handBones` and `handBalls`; `controllerHandPose()` makes a closed fist that can be placed on the rim
+- [ ] Real floor height in VR (found in the ruflo test run): ask the headset for `local-floor` instead of guessing 1.5 m, then raise the garage floor objects or the rig so the eye height stays right. The ruflo version lowered the view (slab .18 m, turntable .41 m). Needs a headset test
+- [ ] Each change: report draw calls if you add models, share materials, and use `bakeStatic` on still parts
