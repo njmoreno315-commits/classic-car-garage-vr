@@ -11,6 +11,14 @@ Goal: a multiplayer classic car racing game for players 13 and up that earns rev
 
 Money rules: chests are always free. Paid items show exactly what you get. Paid boosts stay out of ranked races.
 
+### Money plan (from research, Dec 31; not built, needs Joey's approval before any real payments)
+- **Speed is earned, like War Machines' visible power:** every car shows its horsepower, and upgrades raise it in clear steps. Horsepower comes only from coins won by playing, never from real money.
+- **Looks are bought, like Gorilla Tag's Shiny Rocks:** a paid currency, if we add one, buys looks only: paint, chrome, neon, wheels, interiors and seasonal items. Gorilla Tag says cosmetics are its only income, and it has passed $100M on Quest.
+- **Keep players coming back:** small updates about every two weeks, with seasonal items. Let players try a look on their car before buying.
+- **What we don't copy:** War Machines' paid random crates and paying to be stronger.
+- **Decision for Joey before step 5:** decals add horsepower today (Desert Flames +25 HP), so selling them for real money would be paying to win. Either keep the horsepower decals coin-only and sell look-only versions, or keep paid decals out of every race, not only ranked ones.
+- Sources: [War Machines Hub](https://warmachineshub.com/news/command-center), [Xsolla case study](https://xsolla.com/partner-spotlight/xsolla-drives-war-machines-revenue), [Road to VR on Gorilla Tag](https://roadtovr.com/gorilla-tag-revenue-vr-success-another-axiom/), [Unity on Gorilla Tag's updates](https://unity.com/blog/another-axiom-gorilla-tag), [ESRB parents' guide](https://www.esrb.org/blog/a-parents-guide-to-gorilla-tag/)
+
 ## Claude: gameplay
 - [x] Curves and hills on the race road (v10)
 - [x] Three race tracks with different lengths (v11)
