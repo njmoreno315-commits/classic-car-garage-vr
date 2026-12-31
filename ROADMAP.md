@@ -24,6 +24,10 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Store-ready checklist: Meta's VR checks, web app packaging, free download plus Full Game unlock (`docs/store-checklist.md`). Has decisions for Joey
 - [x] Pause the race and hide the hands when the headset menu opens, and say "Meta Quest" instead of "Oculus" (both from the store checklist) (v19). Needs a headset test
 - [x] Written plan for private races: server options, monthly cost, cheating risks ([docs/private-races-plan.md](docs/private-races-plan.md))
+- [x] Horsepower on every car, and the HP that Desert Flames adds, in the garage, shop and race. 10 HP = 1 m/s of real top speed (v24). Each decal's effect now has a test
+- [ ] Inside of the car: open up the blocks, working gauges, the driver's arms and hands on the wheel
+- [ ] Real floor height in VR (found in the ruflo test run): ask the headset instead of guessing 1.5 m, without lowering the garage view
+- [ ] Later release: manual gearbox option (Joey, Dec 31: nice to have, not needed)
 
 ## ChatGPT: design
 - [x] Better decal art. Edit only the `DECAL_ART` drawings in `index.html` (canvas size 384 x 128)
