@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#1a0f14">
+<meta name="description" content="Fix up classic cars in a desert garage, then race them in VR on Meta Quest.">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Classic Car Garage VR</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -141,7 +144,7 @@
       <li><b>Drive any car you collect.</b> Point at a car you own (or tap the <b>Car</b> button) to pick it for Drive Test and races. Each one feels different: the pickup starts quick and is happy on the dirt, the sedan is smooth but slow to turn, the hot rod is fastest and twitchy.</li>
       <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. The <b>rivals</b> button makes them easy, normal or hard: harder pays more. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
-    <p id="xrDebug">Version 22</p>
+    <p id="xrDebug">Version 23</p>
   </div>
 </div>
 
@@ -152,7 +155,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v22", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v23", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -3761,6 +3764,8 @@ setTimeout(function(){
     document.getElementById("xrStatus").textContent="The garage could not open: this browser could not start 3D graphics. Close other tabs or restart the browser, then open the game again.";
   }
 },10);
+/* v23: keeps a copy so the game also opens without internet. Saves are not touched. */
+if("serviceWorker" in navigator&&window.isSecureContext)window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(function(){}); });
 })();
 </script>
 </body>
