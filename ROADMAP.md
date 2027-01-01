@@ -46,7 +46,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Easier to read decal shop and wall panel
 - [ ] Store artwork: icon and cover image, original art only
 - [ ] Inside of the car, part 2 (Joey asked Dec 31; handed from Claude to ChatGPT):
-  - Arroyo Custom: dash and door detail, chrome, gauge faces that read well in a headset. The cockpit is in `cockpit()`; with `topDown` true it is the drive car
+  - [x] Arroyo Custom C1 visual implementation (v28 branch): original high-contrast shared atlas for gauges, radio, glovebox and door inserts, chrome bezels, retained wheel/needle and driver eye, only `cockpit()` with `topDown` true. Local syntax/geometry and atlas checks passed; independent desktop/race renderer review and Quest test pending. Other car interiors remain open.
   - The other three cars still sit on top of a solid body, like the Arroyo did. Their cockpits are in `driveCockpit()`, and each car's body is a `bodyFromProfile` in `makeCar`. The Arroyo's fix in v25 shows how: a middle body piece whose profile dips to a floor, plus two thin full-height side walls
   - Keep the driver's eye where it is (`SEAT_EYE`, 1.40 m) and the wheel where hands reach it in VR
 - [ ] Driver's arms and hands (Joey asked Dec 31; handed from Claude to ChatGPT):
