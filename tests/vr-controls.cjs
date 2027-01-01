@@ -88,6 +88,18 @@ const assert=require('node:assert/strict');
       // v9: a hard forward push that clicks the stick does not re-seat you; a clean click does
       const seat=g.seatCalib; Rt.gamepad.axes[3]=-1; press(Rt,3,true); tick(3); out.pushNoReseat=g.seatCalib===seat;
       press(Rt,3,false); Rt.gamepad.axes[3]=0; tick(); press(Rt,3,true); tick(6); press(Rt,3,false); out.clickReseats=g.seatCalib!==seat; tick(72*4);
+      // v31: the buttons start folded into a small CONTROLS tab; point at it and press A to open the panel
+      out.startsFolded=g.ctrlTab.visible&&!g.ctrlBoard.visible;
+      g.scene.updateMatrixWorld(true); wait(380); aim(at(g.ctrlTabBtn)); tick(); out.rayOnTab=g.vrDebug.hover==='OPEN CONTROLS';
+      press(Rt,4,true); tick(); press(Rt,4,false); tick(); out.panelOpens=g.ctrlBoard.visible&&!g.ctrlTab.visible;
+      // MOVE steps it to the next spot, and it keeps facing you
+      g.scene.updateMatrixWorld(true); const spot0=g.ctrlPanel.spot,pos0=g.ctrlBoard.position.clone();
+      wait(380); aim(at(g.moveBtn3d)); tick(); out.rayOnMove=g.vrDebug.hover==='MOVE CONTROLS'; press(Rt,4,true); tick(); press(Rt,4,false); tick();
+      out.moveMoves=g.ctrlPanel.spot===(spot0+1)%g.PANEL_SPOTS.length&&g.ctrlBoard.position.distanceTo(pos0)>.3;
+      g.moveCtrlPanel(); g.moveCtrlPanel(); out.moveCycles=g.ctrlPanel.spot===spot0; g.scene.updateMatrixWorld(true);
+      // HIDE folds it back to the tab; open again for the EXIT checks below
+      wait(380); aim(at(g.hideBtn3d)); tick(); press(Rt,4,true); tick(); press(Rt,4,false); tick(); out.hideFolds=g.ctrlTab.visible&&!g.ctrlBoard.visible&&g.state.mode==='drive';
+      g.setCtrlPanel(true); g.scene.updateMatrixWorld(true);
       // gas with the ray resting on EXIT: keeps driving, speeds up
       wait(380); aim(at(g.exitBtn3d)); tick(); out.rayOnExit=g.vrDebug.hover==='EXIT DRIVE'; press(Rt,0,true); tick(72*3); out.gasNotExit=g.state.mode==='drive'&&g.state.speed>20; out.top=g.state.speed;
       press(Rt,0,false); press(L,0,true); tick(72*3); out.brakeStops=g.state.speed===0; press(L,0,false);
@@ -100,7 +112,7 @@ const assert=require('node:assert/strict');
       press(Rt,5,true); tick(10); press(Rt,5,false); tick(); out.tapStays=g.state.mode==='drive';
       press(Rt,5,true); tick(60); out.holdExits=g.state.mode==='garage'; press(Rt,5,false); tick();
       // A on EXIT works
-      g.startDrive(); tick(6); g.scene.updateMatrixWorld(true); wait(380); aim(at(g.exitBtn3d)); press(Rt,4,true); tick(); out.aExits=g.state.mode==='garage'; press(Rt,4,false);
+      g.startDrive(); tick(6); out.panelRemembered=g.ctrlBoard.visible; g.scene.updateMatrixWorld(true); wait(380); aim(at(g.exitBtn3d)); press(Rt,4,true); tick(); out.aExits=g.state.mode==='garage'; press(Rt,4,false);
       return out;
     });
     console.log(r);
