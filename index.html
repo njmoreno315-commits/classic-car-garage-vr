@@ -144,7 +144,7 @@
       <li><b>Drive any car you collect.</b> Point at a car you own (or tap the <b>Car</b> button) to pick it for Drive Test and races. Each one feels different: the pickup starts quick and is happy on the dirt, the sedan is smooth but slow to turn, the hot rod is fastest and twitchy.</li>
       <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. The <b>rivals</b> button makes them easy, normal or hard: harder pays more. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
-    <p id="xrDebug">Version 28</p>
+    <p id="xrDebug">Version 29</p>
   </div>
 </div>
 
@@ -155,7 +155,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v28", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v29", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -1481,13 +1481,35 @@ function cabinGlass(car,pts,width,roofPts,roofMat,pillarMat){
    [y,z,length,width], o.seat [y,z,width], o.dash [y,z,width,height],
    o.gauge and o.wheel are [x,y,z], o.colFrom is where the column leaves the dash. */
 function driveCockpit(car,o){
-  var cream=new THREE.MeshLambertMaterial({color:0xf0dfba});
+  var cream=o.sedanC2?CREAM_M:new THREE.MeshLambertMaterial({color:0xf0dfba});
   if(o.floor)car.add(ebox(o.floor[3],.04,o.floor[2],new THREE.MeshLambertMaterial({map:carpetTex}),0,o.floor[0],o.floor[1]));
   if(o.seat){ car.add(ebox(o.seat[2],.12,.55,cream,0,o.seat[0],o.seat[1]));
     var bk=ebox(o.seat[2],.5,.14,cream,0,o.seat[0]+.24,o.seat[1]+.33); bk.rotation.x=.12; car.add(bk); }
   if(o.dash)car.add(ebox(o.dash[2],o.dash[3],.3,DARK_M,0,o.dash[0],o.dash[1]));
   var g=o.gauge, w=o.wheel;
-  car.add(gauge(.09,"MPH",120,10,g[0],g[1],g[2]));
+  if(o.sedanC2){
+    /* Skyline drive cabin only: pale bench, blue/ivory door trim and low footwell.
+       Static additions share the existing palette and C1 atlas; no control targets. */
+    car.add(ebox(1.3,.18,.5,DARK_M,0,.73,.42)); /* seat base down to the new floor */
+    car.add(ebox(1.36,.22,.035,DARK_M,0,.78,-.73));
+    [-.53,-.30].forEach(function(x){var p=ebox(.105,.16,.035,CHROME_SOFT,x,.77,-.65);p.rotation.x=-.45;car.add(p);});
+    [-1,1].forEach(function(s){
+      car.add(ebox(.05,.43,1.72,DARK_M,s*.71,.86,.10));
+      car.add(ebox(.032,.18,1.43,CREAM_M,s*.674,1.00,.10));
+      var insert=arroyoC1Surface(new THREE.PlaneGeometry(1.38,.15),4,s*.656,1.00,.10);
+      insert.rotation.y=-s*Math.PI/2;car.add(insert);
+      car.add(ebox(.085,.055,.62,CREAM_M,s*.65,.89,.24));
+      car.add(ebox(.035,.036,.19,CHROME,s*.648,.97,-.27));
+    });
+    /* Solid dash stays behind all faces, low-profile chrome edging. */
+    car.add(ebox(1.42,.018,.035,CHROME_SOFT,0,1.109,-.538));
+    car.add(arroyoC1Gauge(.09,0,g[0],g[1],g[2]));
+    car.add(arroyoC1Gauge(.044,1,g[0]-.28,g[1],g[2]));
+    car.add(arroyoC1Gauge(.044,2,g[0]+.28,g[1],g[2]));
+    car.add(ebox(.34,.105,.025,CHROME_SOFT,.19,1.20,-.536));
+    car.add(arroyoC1Surface(new THREE.PlaneGeometry(.30,.080),3,.19,1.20,-.522));
+    car.add(arroyoC1Surface(new THREE.PlaneGeometry(.33,.12),5,.56,1.20,-.534));
+  }else car.add(gauge(.09,"MPH",120,10,g[0],g[1],g[2]));
   var needle=new THREE.Group(); needle.position.set(g[0],g[1],g[2]+.015);
   needle.add(ebox(.012,.07,.006,std(0xc22e3e,.5,0),0,.03,0));
   needle.rotation.z=2.25; needle.userData.noBake=true; car.add(needle);
@@ -1633,9 +1655,16 @@ function makeCar(kind,color,opts){
     parts.wheelR=.42; parts.wheelStyle="whitewall"; parts.wheelW=.3;
   }
   else if(kind==="sedan"){
-    var body2=bodyFromProfile([[2.6,.48],[2.64,.86],[2.4,1.02],[1.4,1.08],[-1.6,1.08],
-      [-2.45,1.02],[-2.64,.88],[-2.64,.48],[-2.3,.34],[2.3,.34]],1.74,paint,.1);
-    car.add(body2);
+    var sedanSide=[[2.6,.48],[2.64,.86],[2.4,1.02],[1.4,1.08],[-1.6,1.08],
+      [-2.45,1.02],[-2.64,.88],[-2.64,.48],[-2.3,.34],[2.3,.34]];
+    if(opts.drive){
+      /* v29 C2: drive-only hollow cabin. Keep the entire original profile on
+         both thin side walls; same bevel and maximum outer X as the parked car. */
+      car.add(bodyFromProfile([[2.6,.48],[2.64,.86],[2.4,1.02],[1.4,1.08],
+        [1.02,1.08],[.88,1.08],[.83,.50],[.72,.50],[-1.02,.50],[-1.14,1.08],
+        [-1.25,1.08],[-1.6,1.08],[-2.45,1.02],[-2.64,.88],[-2.64,.48],[-2.3,.34],[2.3,.34]],1.46,paint,.1));
+      [-1,1].forEach(function(s){var wall=bodyFromProfile(sedanSide,.04,paint,.1);wall.position.x=s*.85;car.add(wall);});
+    }else car.add(bodyFromProfile(sedanSide,1.74,paint,.1));
     car.add(ebox(1.8,.15,4.5,DARK_M,0,.33,.05));
     [-1,1].forEach(function(s){
       car.add(capsuleZ(.17,1.5,paint,s*.84,1.02,-1.75));
@@ -1665,7 +1694,7 @@ function makeCar(kind,color,opts){
     wipers(car,1.1,-1.2,.7);
     car.add(ebox(1.3,.14,4.1,DARK_M,0,.24,0));
     car.add(tube([[.45,.28,-1.7],[.52,.25,.4],[.5,.27,2.6]],.045,CHROME_SOFT));
-    if(opts.drive)useCockpit(parts,driveCockpit(car,{floor:[1.1,.1,1.7,1.5],seat:[1.21,.42,1.3],dash:[1.2,-.7,1.5,.2],
+    if(opts.drive)useCockpit(parts,driveCockpit(car,{sedanC2:true,floor:[.64,.1,1.70,1.38],seat:[.88,.42,1.3],dash:[1.2,-.7,1.5,.2],
       gauge:[-.38,1.22,-.54],wheel:[-.38,1.21,-.36],colFrom:[1.17,-.6],tilt:-.42}));
     else interior(car,CREAM_M,-.72,.35,1.3);
     if(opts.topDown){ /* drive version: top down, windshield only */
