@@ -48,6 +48,16 @@ const assert=require('node:assert/strict');
         g.moveCtrlPanel(); /* back to the dash spot */
         let under=0; g.ctrlBoard.traverse(o=>{ if(o.material&&o.material.depthTest!==false)under++; }); g.ctrlTab.traverse(o=>{ if(o.material&&o.material.depthTest!==false)under++; });
         if(under)bad.push(`${under} panel piece(s) can be hidden by the car`);
+        /* v32: every label sits centred inside its button, and the panel is see-through */
+        for(const btn of [g.ctrlTabBtn,g.steerL3d,g.steerR3d,g.soundBtn3d,g.exitBtn3d,g.moveBtn3d,g.hideBtn3d]){
+          const pl=btn.userData.plate, t=btn.userData.text, w=pl.geometry.parameters.width, h=pl.geometry.parameters.height;
+          const img=t.material.map.image, tsx=t.scale.x/img.width, textW=(img.width-52)*tsx, textH=(img.height-36)*tsx;
+          const label=g.actionLabel(btn.userData.action)||'tab';
+          if(textW>w*.82||textH>h*.75)bad.push(`${label}: label ${textW.toFixed(3)} x ${textH.toFixed(3)} m does not fit its ${w} x ${h} m button`);
+          if(Math.abs(t.position.x)>1e-6||Math.abs(t.position.y)>1e-6)bad.push(`${label}: label is not centred`);
+          if(!(pl.material.transparent&&pl.material.opacity<1))bad.push(`${label}: button is not see-through`);
+        }
+        if(!(g.ctrlBack.material.transparent&&g.ctrlBack.material.opacity<=.6))bad.push('panel backing is not see-through');
         g.setCtrlPanel(false);
         for(const yawDeg of [-110,-85,-60,-35,-15,0,15,35,60,85,110])for(const pitchDeg of [0,-8]){
           const yaw=yawDeg*Math.PI/180,pitch=pitchDeg*Math.PI/180;
