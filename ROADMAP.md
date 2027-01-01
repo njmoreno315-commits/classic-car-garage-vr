@@ -60,3 +60,26 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
   - The glove hands are `handBones` and `handBalls`; `controllerHandPose()` makes a closed fist that can be placed on the rim
 - [ ] Real floor height in VR (found in the ruflo test run): ask the headset for `local-floor` instead of guessing 1.5 m, then raise the garage floor objects or the rig so the eye height stays right. The ruflo version lowered the view (slab .18 m, turntable .41 m). Needs a headset test
 - [ ] Each change: report draw calls if you add models, share materials, and use `bakeStatic` on still parts
+
+## Idea list: custom VR gift games (brainstorm, Jan 1; nothing approved or built)
+Joey's idea: sell personalized WebXR gift games to parents. Discussion is on [moreno-digital-products issue #1](https://github.com/njmoreno315-commits/moreno-digital-products/issues/1). These are ideas only. Price, age limit, privacy review, payments and any outreach all need Joey's approval first. Keep the 13+ rule until Joey decides otherwise. Original art only, and first names or nicknames only.
+
+- **Shared setup first:** one small settings file personalizes the game (first name on the plate and garage sign, colour, number decal, birthday banner and message, starting car) without code changes per order. Claude estimate: 2–3 days once, then about 1–2 hours per order plus Joey's headset check
+- **One engine, many worlds:** keep the same shape in every theme (sit in a vehicle, drive through a world, collect things, reach a finale), and swap the art. Reuses driving, races, the control panel, hands and tests. Estimate: 1–2 weeks per theme once the settings file exists
+  - [ ] Birthday Racing Garage (ChatGPT, first pilot idea): this game with the personal touches, and a trophy and birthday reveal
+  - [ ] Moon Rover Rally (space): a rover with a bubble cockpit, craters and low-gravity bounces, glowing crystals, watch your rocket launch, a mission patch with your name. Claude's pick after the birthday garage
+  - [ ] Dino Safari (dinosaurs): a jeep on a jungle trail, friendly dinosaurs walking beside the road, "snap" each one into a field guide, a baby dinosaur hatches and gets a name. Needs simple dinosaur animation
+  - [ ] Submarine Reef (ocean): a round submarine, coral reef and whales, collect shells and pearls, find the treasure chest
+  - [ ] Holiday Sleigh Run (snow): a sleigh through a snowy village, collect presents
+- **Personal touches (settings-file level, cheap):**
+  - [ ] The game points to the real present: the parent writes 3–5 clues, and the last one says where the gift is hidden
+  - [ ] Race the family: rival cars carry nicknames of parents, brothers or sisters
+  - [ ] Their pet rides along: pick a dog or cat and its colour from presets (no photos)
+  - [ ] Build your vehicle with your hands: grab wheels, a spoiler and a paint can from the workbench (uses the existing hand-grab)
+  - [ ] A short typed message from mum or dad on the trophy screen (text only, no voice)
+  - [ ] Seasonal packs: a snow track for the holidays, a friendly Halloween night track
+- **Later ideas (new game work, 3–4 weeks each):**
+  - [ ] Solar System Tour: a slow shuttle past the planets, one fun fact each
+  - [ ] Garage Mini Golf: putt around the garage, good for families taking turns
+  - [ ] Rocket Builder: stack parts with your hands, then watch the launch from the ground
+- **Comfort rules for younger players:** seated in a vehicle, gentle speeds, the camera never moves unless the player does it, no fast flying or falling. Watching a launch from outside is fine; riding one isn't
