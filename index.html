@@ -144,7 +144,7 @@
       <li><b>Drive any car you collect.</b> Point at a car you own (or tap the <b>Car</b> button) to pick it for Drive Test and races. Each one feels different: the pickup starts quick and is happy on the dirt, the sedan is smooth but slow to turn, the hot rod is fastest and twitchy.</li>
       <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. The <b>rivals</b> button makes them easy, normal or hard: harder pays more. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
-    <p id="xrDebug">Version 29</p>
+    <p id="xrDebug">Version 30</p>
   </div>
 </div>
 
@@ -155,7 +155,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v29", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v30", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -1026,6 +1026,11 @@ var SILVER_M=std(0xf2efe4,.24,.6); SILVER_M.envMapIntensity=1.3;
 var GLASS_M=new THREE.MeshStandardMaterial({color:0x9fc6d2,roughness:.06,metalness:.35,
   transparent:true,opacity:.4,depthWrite:false});
 GLASS_M.envMapIntensity=1.9;
+/* v30: glass for the car you drive. The showroom glass above reads as solid pale blue
+   when you look sideways past it in a headset, and hid the rivals beside you. */
+var DRIVE_GLASS_M=new THREE.MeshStandardMaterial({color:0xcfe6ee,roughness:.05,metalness:0,
+  transparent:true,opacity:.14,depthWrite:false});
+DRIVE_GLASS_M.envMapIntensity=.6;
 var MIRROR_M=std(0xe8f4f8,.03,1); MIRROR_M.envMapIntensity=2.0;
 var TAIL_M=std(0xb01e2e,.22,.05,{emissive:0x7a0f1e,emissiveIntensity:.85,emissiveMap:lensTex});
 
@@ -1626,9 +1631,10 @@ function makeCar(kind,color,opts){
         car.add(sidePanel([["M",.69,1.52],["L",1.32,1.02],["L",.86,1.02],["L",.44,1.52]],.06,paint,s,.74));
         car.add(capsuleZ(.03,1.25,CHROME,s*.79,1.53,.09));
       }
-      var vent=ebox(.03,.3,.28,GLASS_M,s*.75,1.25,-.48); vent.rotation.x=.3;
-      vent.castShadow=false; vent.renderOrder=3; car.add(vent);
-      car.add(tube([[s*.75,1.1,-.38],[s*.75,1.39,-.47],[s*.75,1.12,-.62]],.012,CHROME));
+      if(!opts.topDown){ /* v30: no side vent windows on the drive car: they sat beside your eyes and hid the rivals */
+        var vent=ebox(.03,.3,.28,GLASS_M,s*.75,1.25,-.48); vent.rotation.x=.3;
+        vent.castShadow=false; vent.renderOrder=3; car.add(vent);
+        car.add(tube([[s*.75,1.1,-.38],[s*.75,1.39,-.47],[s*.75,1.12,-.62]],.012,CHROME)); }
     });
     car.add(capsuleX(.035,1.5,CHROME,0,1.53,-.54));
     /* rear chrome panel, exhausts, antenna */
@@ -2211,6 +2217,7 @@ function driveBody(kind){
   if(driveBodies[kind])return driveBodies[kind];
   var spec=CAR_SPECS[kind], def=COLLECT_DEFS.filter(function(c){return c.kind===kind;})[0];
   var b=makeCar(kind,kind==="kustom"?PAINTS[state.paint]:def.color,{topDown:true,drive:true});
+  b.traverse(function(o){ if(o.material===GLASS_M)o.material=DRIVE_GLASS_M; }); /* v30: see-through glass while driving */
   b.position.set(-.38-spec.eye[0],0,.30-spec.eye[2]); b.visible=false; driveCar.add(b);
   if(typeof makeDecalGroup==="function")decalGroups.push(makeDecalGroup(b,spec.decal));
   driveBodies[kind]=b; return b;
@@ -2294,11 +2301,16 @@ for(var cp=0;cp<14;cp++){
   coneG.visible=false; roadGroup.add(coneG); conesPool.push(coneG);
 }
 // in-VR steering arrows + dash, attached to rig during drive
-var steerL3d=makeButton("◀","",0x25a7ad,.8); steerL3d.position.set(-.95,1.3,-1.5); steerL3d.rotation.y=.35; steerL3d.visible=false; driveHud.add(steerL3d);
-var steerR3d=makeButton("▶","",0x25a7ad,.8); steerR3d.position.set(.95,1.3,-1.5); steerR3d.rotation.y=-.35; steerR3d.visible=false; driveHud.add(steerR3d);
+/* v30: the steer arrows were 0.8 x 0.7 m boxes at eye height either side of the road and hid
+   the rivals (Joey's headset test). Now small, side by side just right of the steering wheel,
+   turned to face you: the only spot next to the wheel that no car's wheel or door hides. */
+function faceDriver(btn,x,y,z){ btn.position.set(x,y,z);
+  btn.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(-.38,1.45,.30),btn.position,new THREE.Vector3(0,1,0))); }
+var steerL3d=makeButton("◀","",0x25a7ad,.2,.16,.0013); faceDriver(steerL3d,.02,1.16,-.3); steerL3d.visible=false; driveHud.add(steerL3d);
+var steerR3d=makeButton("▶","",0x25a7ad,.2,.16,.0013); faceDriver(steerR3d,.24,1.16,-.3); steerR3d.visible=false; driveHud.add(steerR3d);
 bindAction(steerL3d,{type:"steer",dir:-1});
 bindAction(steerR3d,{type:"steer",dir:1});
-var soundBtn3d=makeButton("🔊","",0x2b2f3a,.3,.24,.0016); soundBtn3d.position.set(.5,1.22,-.92); soundBtn3d.rotation.y=-.3; soundBtn3d.visible=false; driveHud.add(soundBtn3d);
+var soundBtn3d=makeButton("🔊","",0x2b2f3a,.22,.17,.0012); faceDriver(soundBtn3d,.44,1.2,-.24); /* v30: next to the arrows, out of the view */ soundBtn3d.visible=false; driveHud.add(soundBtn3d);
 bindAction(soundBtn3d,{type:"sound"});
 var exitBtn3d=makeButton("✕ EXIT","",0xe63b4e,.75,.34,.0019); exitBtn3d.position.set(.98,1.92,-1.5); exitBtn3d.rotation.y=-.32; exitBtn3d.visible=false; driveHud.add(exitBtn3d);
 bindAction(exitBtn3d,{type:"exitDrive"});
@@ -3976,7 +3988,7 @@ $("vrBtn").disabled=xrStarting; $("playBtn").disabled=false;
 window.__garageVR={VERSION:VERSION,DEBUG:DEBUG,viewReset:viewReset,net:net,netMessage:netMessage,netConnect:netConnect,openOnline:openOnline,onlineMake:onlineMake,onlineJoin:onlineJoin,remoteAt:remoteAt,serverNow:serverNow,onlinePlace:onlinePlace,updateRemote:updateRemote,get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
   roadProps:roadProps,roadShared:roadShared,setMood:setMood,get mood(){return mood;},LOOK:LOOK,neonSign:neonSign,neonTube:neonTube,glowPool:glowPool,neonFloorGlow:neonFloorGlow,
   shinyFloor:shinyFloor,captureRoom:captureRoom,updateLook:updateLook,get roomEnv(){return roomEnv;},lookSample:lookSample,garageFloor:floor,updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
-  get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
+  get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,steerL3d:steerL3d,steerR3d:steerR3d,soundBtn3d:soundBtn3d,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
   shopBoard:shopBoard,chest3d:chest3d,raceBtn3d:raceBtn3d,DECALS:DECALS,setPanelLayout:setPanelLayout,
   scene:scene,camera:camera,rig:rig,renderer:renderer,
   hitTargets:hitTargets,controllers:controllers,vrDebug:vrDebug,

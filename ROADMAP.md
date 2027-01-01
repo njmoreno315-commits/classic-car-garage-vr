@@ -45,6 +45,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
 - [ ] Easier to read decal shop and wall panel
 - [ ] Store artwork: icon and cover image, original art only
+- [x] Clear side view while racing (Joey's v28 headset test, Jan 1): the 3D steer arrows were 0.8 m boxes at eye height either side of the road. Now small, beside the wheel. The drive car's glass is fainter and the Arroyo's side vent windows are gone (v30, `tests/drive-glass.cjs`)
 - [ ] Inside of the car, part 2 (Joey asked Dec 31; handed from Claude to ChatGPT):
   - [x] Arroyo Custom C1 visual implementation (v28 branch): original high-contrast shared atlas for gauges, radio, glovebox and door inserts, chrome bezels, retained wheel/needle and driver eye, only `cockpit()` with `topDown` true. Local syntax/geometry and atlas checks passed; independent desktop/race renderer review and Quest test pending. Other car interiors remain open.
   - [x] Skyline Sedan C2 implementation (v29 branch): drive-only lowered hollow cabin, retained exterior side profile, floor/seat/footwell and period gauges/trim shared with C1 atlas. Local bundled Three.js geometry/sightline checks passed; independent desktop/renderer and Quest review pending.
