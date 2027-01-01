@@ -1315,8 +1315,8 @@ function arroyoC1Material(){
         if(major){c.font="900 "+(i===0?37:43)+"px Trebuchet MS, sans-serif";
           c.fillText(String(v),128-sx*(i===0?60:65),128-cy*(i===0?60:65));}
       }
-      c.fillStyle="#e1c592";c.font="900 "+(i===0?29:34)+"px Trebuchet MS, sans-serif";
-      c.fillText(label,128,203);
+      c.fillStyle="#e1c592";c.font="900 "+(i===0?23:34)+"px Trebuchet MS, sans-serif";
+      if(i===0)c.fillText(label,116,184,42);else c.fillText(label,128,203);
       c.strokeStyle="#b99462";c.lineWidth=2;c.beginPath();c.moveTo(105,224);c.lineTo(151,224);c.stroke();
     });
   }
@@ -1413,7 +1413,7 @@ function cockpit(car,paint,topDown){
   /* dashboard: painted top, vinyl face, chrome strip */
   car.add(ebox(1.58,.36,.38,vinylDark,0,1.02,-.88));
   /* lower dash / knee panel: closes the footwell like a real cockpit */
-  var knee=ebox(1.5,.2,.24,vinylDark,0,1.08,-.58); knee.rotation.x=-.35; car.add(knee);
+  var knee=ebox(1.5,.2,.24,vinylDark,0,topDown?.9:1.08,-.58); knee.rotation.x=-.35; car.add(knee);
   car.add(ellipsoid(.78,.045,.19,paint,0,1.16,-.92));
   car.add(capsuleX(.028,1.5,CHROME,0,1.1,-.68));
   car.add(capsuleX(.02,1.5,CHROME,0,.9,-.68));
