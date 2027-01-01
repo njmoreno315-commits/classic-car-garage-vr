@@ -1,6 +1,6 @@
 # Roadmap
 
-Goal: a multiplayer classic car racing game for players 13 and up that earns revenue fairly.
+Goal: a multiplayer classic car racing game for players 10 and up that earns revenue fairly.
 
 ## Steps
 - [ ] 1. Driving feels good on a real Quest (v8 tested by Joey Dec 27: driving, steering and colors work. v9 fixes the hidden messages and the joystick. v15 fixes the v11 report: drifting while standing still, spinning collected cars, slowing down on full gas. Waiting for a retest)

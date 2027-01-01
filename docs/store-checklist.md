@@ -126,7 +126,7 @@ From Meta's art rules. All are PNG and must be original art with no real car bra
 Covers show the game's name and nothing else: no slogans. The mood-board pictures on issue #10 are other companies' games
 and can never be used.
 
-**Age group:** Meta calls ours "Teens and Adults" (13+). The person who owns the store account certifies it.
+**Age group:** players are 10 and up (Joey, Jan 1 2027), so the store listing needs Meta's age group that includes ages 10 to 12, not "Teens and Adults" (13+). Check the group's exact name and its extra rules in Meta's developer policy before submitting. The person who owns the store account certifies it.
 
 ## 5. Decisions for Joey
 

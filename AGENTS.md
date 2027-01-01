@@ -15,7 +15,9 @@ Read `ROADMAP.md` first. It says what to do next and who does it.
 
 **Rules**
 - Never merge, and never push to `main` or to the other agent's branch.
-- Players are 13 and up. No chat, no ads, no chests that cost money.
+- Players are 10 and up (Joey, Jan 1 2027). Ages 10 to 12 play on a Quest 2 or 3 with a Meta account their parent sets up and manages. The parent is the customer.
+- Collect nothing from players: no accounts, analytics, names, photos or voices, unless Joey approves it after a privacy review.
+- No chat, no ads, no chests that cost money.
 - Original cars and art only. No real logos, brands or badges.
 - Do not rename or remove a car without Joey's approval. Arroyo Custom vs Thunder Kustom is still his decision.
 - No real payments, accounts, servers or collection of player data until Joey approves that step.
