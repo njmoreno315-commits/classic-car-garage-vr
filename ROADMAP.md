@@ -60,3 +60,16 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
   - The glove hands are `handBones` and `handBalls`; `controllerHandPose()` makes a closed fist that can be placed on the rim
 - [ ] Real floor height in VR (found in the ruflo test run): ask the headset for `local-floor` instead of guessing 1.5 m, then raise the garage floor objects or the rig so the eye height stays right. The ruflo version lowered the view (slab .18 m, turntable .41 m). Needs a headset test
 - [ ] Each change: report draw calls if you add models, share materials, and use `bakeStatic` on still parts
+
+## Game ideas (Claude brainstorm, Jan 1; not approved or built)
+Ideas for Classic Car Garage itself. Ideas about selling custom gift games live in [moreno-digital-products #2](https://github.com/njmoreno315-commits/moreno-digital-products/issues/2), not here.
+
+- [ ] **Build your car with your hands:** grab wheels, a spoiler and a paint can from the workbench and snap them onto the car. Uses the hand-grab we already have, and it's the "I'm really in VR" moment
+- [ ] **Name your rivals:** type nicknames for the three rival cars, so you can race your friends or family by name in solo races
+- [ ] **A passenger:** pick a dog or cat and its colour to ride in the passenger seat
+- [ ] **New tracks, same driving:**
+  - Moon track: craters, low-gravity bounces over dunes, glowing crystals instead of coins
+  - Snowy village track for the holidays
+  - Friendly (not scary) Halloween night track
+- [ ] **Garage Mini Golf:** putt around the garage, over toolboxes and through a tyre. A break from racing, and good for taking turns
+- [ ] **Comfort rules for every new feature:** stay seated in the car, the camera never moves unless the player does it, no fast flying or falling
