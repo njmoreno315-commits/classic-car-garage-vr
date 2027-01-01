@@ -144,7 +144,7 @@
       <li><b>Drive any car you collect.</b> Point at a car you own (or tap the <b>Car</b> button) to pick it for Drive Test and races. Each one feels different: the pickup starts quick and is happy on the dirt, the sedan is smooth but slow to turn, the hot rod is fastest and twitchy.</li>
       <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. The <b>rivals</b> button makes them easy, normal or hard: harder pays more. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
-    <p id="xrDebug">Version 27</p>
+    <p id="xrDebug">Version 28</p>
   </div>
 </div>
 
@@ -155,7 +155,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v27", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v28", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -1285,6 +1285,87 @@ function gauge(r,label,max,step,x,y,z){
   var ring=mesh(new THREE.TorusGeometry(r,r*.09,8,32),CHROME,0,0,.008); g.add(ring);
   return g;
 }
+/* C1: Arroyo driving cockpit only. One 512px atlas for gauges and decorative
+   radio, door and glovebox inlays. No new interactive targets or moving parts.
+   The original gauge angles, centres and needle stay unchanged. */
+var ARROYO_C1_TILES=[[0,0,256,256],[256,0,128,128],[384,0,128,128],
+  [256,128,256,128],[0,256,512,128],[0,384,256,128]];
+var arroyoC1Mat=null;
+function arroyoC1Material(){
+  if(arroyoC1Mat)return arroyoC1Mat;
+  var cv=document.createElement("canvas"); cv.width=cv.height=512;
+  var c=cv.getContext("2d");
+  c.fillStyle="#20292b";c.fillRect(0,0,512,512);
+  function tile(i,draw){
+    var t=ARROYO_C1_TILES[i];c.save();c.translate(t[0],t[1]);c.scale(t[2]/256,t[3]/256);
+    c.beginPath();c.rect(0,0,256,256);c.clip();draw();c.restore();
+  }
+  function dial(i,label,max,step){
+    tile(i,function(){
+      c.fillStyle="#192426";c.fillRect(0,0,256,256);
+      c.beginPath();c.arc(128,128,124,0,Math.PI*2);c.fillStyle="#303d40";c.fill();
+      c.beginPath();c.arc(128,128,115,0,Math.PI*2);c.fillStyle="#172224";c.fill();
+      c.strokeStyle="#d2bb8a";c.lineWidth=3;c.beginPath();c.arc(128,128,108,0,Math.PI*2);c.stroke();
+      c.textAlign="center";c.textBaseline="middle";c.fillStyle="#fff4d8";c.strokeStyle="#fff4d8";
+      for(var v=0;v<=max;v+=step){
+        var th=2.25-v/max*4.5,major=(i===0?v%30===0:v%2===0);
+        var sx=Math.sin(th),cy=Math.cos(th),r=major?89:97;
+        c.lineWidth=major?5:2.5;c.beginPath();c.moveTo(128-sx*104,128-cy*104);
+        c.lineTo(128-sx*r,128-cy*r);c.stroke();
+        if(major){c.font="900 "+(i===0?37:43)+"px Trebuchet MS, sans-serif";
+          c.fillText(String(v),128-sx*(i===0?60:65),128-cy*(i===0?60:65));}
+      }
+      c.fillStyle="#e1c592";c.font="900 "+(i===0?29:34)+"px Trebuchet MS, sans-serif";
+      c.fillText(label,128,203);
+      c.strokeStyle="#b99462";c.lineWidth=2;c.beginPath();c.moveTo(105,224);c.lineTo(151,224);c.stroke();
+    });
+  }
+  dial(0,"MPH",120,10);dial(1,"FUEL",4,1);dial(2,"TEMP",4,1);
+  /* Period radio dial; decorative only, not a functional radio. */
+  tile(3,function(){
+    c.fillStyle="#222b2d";c.fillRect(0,0,256,256);
+    c.strokeStyle="#bba67f";c.lineWidth=5;c.strokeRect(8,14,240,228);
+    c.fillStyle="#f6e6bd";c.textAlign="center";c.textBaseline="middle";c.font="900 22px sans-serif";
+    [55,70,90,110,160].forEach(function(v,i){c.fillText(String(v),30+i*49,75);});
+    c.strokeStyle="#f6e6bd";c.lineWidth=2;
+    for(var x=20;x<=236;x+=9){c.beginPath();c.moveTo(x,105);c.lineTo(x,128);c.stroke();}
+    c.fillStyle="#c85941";c.fillRect(125,98,4,43);
+    c.fillStyle="#b8a884";for(var y=170;y<=210;y+=12)c.fillRect(28,y,200,4);
+  });
+  /* Warm ivory stitched door insert; long lines remain readable at a glance. */
+  tile(4,function(){
+    c.fillStyle="#d2b98d";c.fillRect(0,0,256,256);
+    c.fillStyle="#f0dfba";c.fillRect(0,24,256,208);
+    c.strokeStyle="#9f8054";c.lineWidth=3;c.strokeRect(4,33,248,190);
+    c.strokeStyle="#bb9c70";c.lineWidth=2;c.setLineDash([3,2]);c.beginPath();
+    c.moveTo(8,53);c.lineTo(248,53);c.moveTo(8,203);c.lineTo(248,203);c.stroke();c.setLineDash([]);
+    c.strokeStyle="#d0b48b";c.lineWidth=2;
+    for(var x=20;x<256;x+=24){c.beginPath();c.moveTo(x,60);c.lineTo(x,194);c.stroke();}
+    c.fillStyle="#b19571";c.fillRect(0,10,256,5);c.fillRect(0,240,256,5);
+  });
+  tile(5,function(){
+    c.fillStyle="#511523";c.fillRect(0,0,256,256);
+    c.strokeStyle="#bf9f72";c.lineWidth=4;c.strokeRect(9,13,238,230);
+    c.strokeStyle="#742d38";c.lineWidth=3;c.strokeRect(20,26,216,204);
+    c.fillStyle="#c5a77a";c.fillRect(70,190,116,7);
+  });
+  var tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  arroyoC1Mat=new THREE.MeshLambertMaterial({map:tex,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.20});
+  return arroyoC1Mat;
+}
+function arroyoC1Surface(geo,i,x,y,z){
+  var t=ARROYO_C1_TILES[i],uv=geo.attributes.uv;
+  for(var k=0;k<uv.count;k++)uv.setXY(k,
+    (t[0]+2+(t[2]-4)*uv.getX(k))/512,
+    1-(t[1]+2+(t[3]-4)*(1-uv.getY(k)))/512);
+  var m=mesh(geo,arroyoC1Material(),x,y,z);m.castShadow=false;return m;
+}
+function arroyoC1Gauge(r,i,x,y,z){
+  var g=new THREE.Group();g.position.set(x,y,z);
+  g.add(arroyoC1Surface(new THREE.CircleGeometry(r,28),i,0,0,0));
+  g.add(mesh(new THREE.TorusGeometry(r,r*.11,8,32),CHROME,0,0,.008));
+  return g;
+}
 /* Period cockpit: two-tone dash, round gauges, thin-rim wheel, bench seat,
    door panels, windshield frame, mirrors. Driver eye ~(-.38,1.31,.3). */
 function cockpit(car,paint,topDown){
@@ -1322,6 +1403,8 @@ function cockpit(car,paint,topDown){
     var px=s*inX, low=topDown?.15:0; /* drive car: the panels run down to the low floor, inside the side walls */
     car.add(ebox(.06,.52+(topDown?.2:0),topDown?1.66:1.55,vinyl,px,1.0-low+.05*(topDown?1:0),topDown?.14:.02));
     car.add(ebox(.035,.22,1.15,creamVinyl,px-s*.035,1.12-low*.4,.02));
+    if(topDown){var insert=arroyoC1Surface(new THREE.PlaneGeometry(1.11,.19),4,px-s*.054,1.12-low*.4,.02);
+      insert.rotation.y=-s*Math.PI/2;car.add(insert);}
     car.add(capsuleZ(.022,1.1,CHROME,px-s*.05,1.24-(topDown?.04:0),.02));
     car.add(ebox(.13,.07,.62,vinylDark,px-s*.07,1.08-low*.6,.18));
     car.add(ebox(.04,.04,.24,CHROME,px-s*.06,1.18-low*.4,-.28));
@@ -1334,10 +1417,10 @@ function cockpit(car,paint,topDown){
   car.add(ellipsoid(.78,.045,.19,paint,0,1.16,-.92));
   car.add(capsuleX(.028,1.5,CHROME,0,1.1,-.68));
   car.add(capsuleX(.02,1.5,CHROME,0,.9,-.68));
-  var cluster=ebox(.82,.3,.06,vinyl,-.38,1.12,-.68); cluster.rotation.x=-.1; car.add(cluster);
-  var speedo=gauge(.12,"MPH",120,10,-.38,1.13,-.64); car.add(speedo);
-  car.add(gauge(.058,"FUEL",4,1,-.64,1.13,-.64));
-  car.add(gauge(.058,"TEMP",4,1,-.12,1.13,-.64));
+  var cluster=ebox(.82,.3,.06,topDown?vinylDark:vinyl,-.38,1.12,-.68); cluster.rotation.x=-.1; car.add(cluster);
+  var speedo=topDown?arroyoC1Gauge(.12,0,-.38,1.13,-.64):gauge(.12,"MPH",120,10,-.38,1.13,-.64); car.add(speedo);
+  car.add(topDown?arroyoC1Gauge(.058,1,-.64,1.13,-.64):gauge(.058,"FUEL",4,1,-.64,1.13,-.64));
+  car.add(topDown?arroyoC1Gauge(.058,2,-.12,1.13,-.64):gauge(.058,"TEMP",4,1,-.12,1.13,-.64));
   var needle=new THREE.Group(); needle.position.set(-.38,1.13,-.625);
   var needleArm=ebox(.014,.092,.006,std(0xc22e3e,.5,0),0,.04,0); needle.add(needleArm);
   needle.add(ellipsoid(.02,.02,.012,CHROME,0,0,.004));
@@ -1348,9 +1431,11 @@ function cockpit(car,paint,topDown){
   /* radio + glovebox */
   car.add(ebox(.44,.17,.05,CHROME_SOFT,.2,1.07,-.68));
   car.add(ebox(.3,.08,.02,DARK_M,.2,1.1,-.65));
+  if(topDown)car.add(arroyoC1Surface(new THREE.PlaneGeometry(.286,.073),3,.2,1.1,-.638));
   [-.02,.42].forEach(function(x){ var knob=mesh(new THREE.CylinderGeometry(.032,.032,.05,14),creamVinyl,x,1.01,-.66);
     knob.rotation.x=Math.PI/2; car.add(knob); });
   car.add(ebox(.42,.24,.04,vinyl,.6,1.09,-.69));
+  if(topDown)car.add(arroyoC1Surface(new THREE.PlaneGeometry(.39,.21),5,.6,1.09,-.668));
   car.add(ellipsoid(.025,.025,.025,CHROME,.6,1.09,-.66));
   /* thin-rim steering wheel on a chrome column */
   car.add(tube([[-.38,1.04,-.84],[-.38,1.11,-.42]],.03,CHROME_SOFT));
