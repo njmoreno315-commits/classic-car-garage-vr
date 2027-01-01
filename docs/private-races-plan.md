@@ -88,7 +88,9 @@ Anyone can open a web game's code and change it, so **the server must not trust 
 | Fake rewards | Editing coins or levels | Private races pay no coins in version one. Real protection needs accounts (roadmap step 4, needs Joey's privacy review). |
 | Lag "cheating" | A player with a slow connection appears to jump ahead | Ghost cars (no bumping between humans), and the server's clock decides the finish. |
 
-## 6. Privacy and safety (players are 13 and up)
+## 6. Privacy and safety (players are 10 and up)
+
+- Players aged 10 to 12 make online play a children's-privacy question (US law: COPPA), because the host sees IP addresses. Before private races go public, a privacy lawyer checks this plan (Joey decides and pays).
 
 - No chat, no voice, no free-text names, no photos, no friend lists.
 - The room server keeps rooms **in memory only** and keeps no record after a race.
