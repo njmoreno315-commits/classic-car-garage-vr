@@ -1,6 +1,7 @@
 // v30 clear side view: node tests/drive-glass.cjs (serve the repo first, see custom-car.cjs)
 // Joey's headset test of v28: "blue boxes to the right and left of the car when racing block the view".
 // They were the 3D steer arrows (0.8 x 0.7 m, at eye height either side of the road).
+// v31: the buttons live in one control panel; folded it stays out of the view, and open it never covers the road ahead.
 // From the driver's eye, looking ahead and to the sides: no drive button in the view at or just
 // below the horizon, no showroom glass on the car you drive, and no glass pane beside your head.
 // Parked cars keep the showroom glass.
@@ -27,16 +28,27 @@ const assert=require('node:assert/strict');
         let glassMeshes=0, showroomMeshes=0;
         car.traverse(o=>{ if(o.isMesh&&o.visible&&o.material&&o.material.transparent&&o.material.depthWrite===false){ glassMeshes++; if(showroom(o.material))showroomMeshes++; } });
         const bad=[];
-        /* the steer arrows show for hand tracking and gaze: turn them on and make sure they stay out of the view */
-        g.steerL3d.visible=g.steerR3d.visible=true; g.scene.updateMatrixWorld(true);
-        const hud=[]; g.driveHud.traverse(o=>{ if(o.isMesh)hud.push(o); });
-        for(let yawDeg=-110;yawDeg<=110;yawDeg+=5)for(const pitchDeg of [4,0,-3]){
-          const yaw=yawDeg*Math.PI/180,pitch=pitchDeg*Math.PI/180;
-          const dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).applyQuaternion(q);
-          const rc=new THREE.Raycaster(eye,dir,.05,40); rc.camera=g.camera;
-          for(const h of rc.intersectObjects(hud,false)){ let o=h.object,vis=true; while(o){ if(o.visible===false)vis=false; o=o.parent; }
-            if(vis)bad.push(`${yawDeg}°/${pitchDeg}°: a drive button in the view at ${h.distance.toFixed(2)} m (${h.object.parent.position.toArray().map(v=>v.toFixed(2))} ${h.object.geometry.type})`); }
-        }
+        /* v31 control panel: folded it is a small tab, open it sits at one of three spots */
+        const hudHits=(yaws,pitches)=>{ const out=[]; g.scene.updateMatrixWorld(true); const hud=[]; g.driveHud.traverse(o=>{ if(o.isMesh)hud.push(o); });
+          for(const yawDeg of yaws)for(const pitchDeg of pitches){
+            const yaw=yawDeg*Math.PI/180,pitch=pitchDeg*Math.PI/180;
+            const dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).applyQuaternion(q);
+            const rc=new THREE.Raycaster(eye,dir,.05,40); rc.camera=g.camera;
+            for(const h of rc.intersectObjects(hud,false)){ let o=h.object,vis=true; while(o){ if(o.visible===false)vis=false; o=o.parent; }
+              if(vis)out.push(`${yawDeg}°/${pitchDeg}° at ${h.distance.toFixed(2)} m`); } }
+          return out; };
+        const sweep=[]; for(let y=-110;y<=110;y+=5)sweep.push(y);
+        const ahead=[]; for(let y=-30;y<=30;y+=5)ahead.push(y);
+        g.setCtrlPanel(false);
+        if(!g.ctrlTab.visible||g.ctrlBoard.visible)bad.push('the panel does not start folded to the tab');
+        for(const h of hudHits(sweep,[4,0,-3]))bad.push('folded tab in the view: '+h);
+        g.setCtrlPanel(true);
+        g.PANEL_SPOTS.forEach((sp,n)=>{ while(g.ctrlPanel.spot!==n)g.moveCtrlPanel();
+          for(const h of hudHits(ahead,[4,0,-3]))bad.push(`open panel (${sp.name}) covers the road ahead: `+h); });
+        g.moveCtrlPanel(); /* back to the dash spot */
+        let under=0; g.ctrlBoard.traverse(o=>{ if(o.material&&o.material.depthTest!==false)under++; }); g.ctrlTab.traverse(o=>{ if(o.material&&o.material.depthTest!==false)under++; });
+        if(under)bad.push(`${under} panel piece(s) can be hidden by the car`);
+        g.setCtrlPanel(false);
         for(const yawDeg of [-110,-85,-60,-35,-15,0,15,35,60,85,110])for(const pitchDeg of [0,-8]){
           const yaw=yawDeg*Math.PI/180,pitch=pitchDeg*Math.PI/180;
           const dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).applyQuaternion(q);
@@ -54,19 +66,11 @@ const assert=require('node:assert/strict');
             for(const h of new THREE.Raycaster(eye,d.clone().normalize(),.05,d.length()+.1).intersectObject(car,true)){
               const m=h.object.material; if(m&&m.transparent&&m.depthWrite===false)bad.push(`vent window still at x ${sx*.75}`); } }
         }
-        /* ...and you can still see them from the seat, to point, gaze or poke */
-        for(const [name,btn] of [['left arrow',g.steerL3d],['right arrow',g.steerR3d],['sound button',g.soundBtn3d]]){
-          const c=btn.userData.plate.getWorldPosition(new THREE.Vector3()), d=c.clone().sub(eye);
-          const rs=new THREE.Raycaster(eye,d.clone().normalize(),.05,d.length()+.2); rs.camera=g.camera; const first=rs.intersectObject(g.scene,true)
-            .filter(h=>{ let o=h.object; while(o){ if(o.visible===false)return false; o=o.parent; } return !(h.object.material&&h.object.material.transparent&&h.object.material.depthWrite===false); })[0];
-          let o=first&&first.object,mine=false; while(o){ if(o===btn)mine=true; o=o.parent; }
-          if(!mine)bad.push(`${name} is hidden from the seat`+(first?` (behind something at ${first.distance.toFixed(2)} m: ${first.object.geometry.type} ${first.object.material.color?first.object.material.color.getHexString():""} ${car.worldToLocal(first.point.clone()).toArray().map(v=>v.toFixed(2))})`:""));
-        }
         g.endDrive(); return {glassMeshes,showroomMeshes,bad};
       },kind);
       assert.equal(r.showroomMeshes,0,`${kind}: the car you drive has no showroom glass`);
       assert.deepEqual(r.bad,[],`${kind}: nothing blocks the view ahead and to the sides`);
-      console.log(`ok ${kind}: steer arrows visible but out of the view; ${r.glassMeshes} glass piece(s), all see-through, none beside your head`);
+      console.log(`ok ${kind}: control panel out of the road view, folded and at all 3 spots; ${r.glassMeshes} glass piece(s), all see-through, none beside your head`);
     }
 
     // the parked cars in the garage keep the showroom glass
