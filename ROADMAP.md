@@ -47,7 +47,8 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Store artwork: icon and cover image, original art only
 - [ ] Inside of the car, part 2 (Joey asked Dec 31; handed from Claude to ChatGPT):
   - [x] Arroyo Custom C1 visual implementation (v28 branch): original high-contrast shared atlas for gauges, radio, glovebox and door inserts, chrome bezels, retained wheel/needle and driver eye, only `cockpit()` with `topDown` true. Local syntax/geometry and atlas checks passed; independent desktop/race renderer review and Quest test pending. Other car interiors remain open.
-  - The other three cars still sit on top of a solid body, like the Arroyo did. Their cockpits are in `driveCockpit()`, and each car's body is a `bodyFromProfile` in `makeCar`. The Arroyo's fix in v25 shows how: a middle body piece whose profile dips to a floor, plus two thin full-height side walls
+  - [x] Skyline Sedan C2 implementation (v29 branch): drive-only lowered hollow cabin, retained exterior side profile, floor/seat/footwell and period gauges/trim shared with C1 atlas. Local bundled Three.js geometry/sightline checks passed; independent desktop/renderer and Quest review pending.
+  - Pickup and hot rod still need their own hollow-cabin/interior passes. Their cockpits use `driveCockpit()` and each body uses `bodyFromProfile` in `makeCar`; preserve parked versions.
   - Keep the driver's eye where it is (`SEAT_EYE`, 1.40 m) and the wheel where hands reach it in VR
 - [ ] Driver's arms and hands (Joey asked Dec 31; handed from Claude to ChatGPT):
   - On a phone or computer, show gloved hands on the wheel at 10 and 2 that turn with it, with sleeves up to the shoulders
