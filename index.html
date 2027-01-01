@@ -144,7 +144,7 @@
       <li><b>Drive any car you collect.</b> Point at a car you own (or tap the <b>Car</b> button) to pick it for Drive Test and races. Each one feels different: the pickup starts quick and is happy on the dirt, the sedan is smooth but slow to turn, the hot rod is fastest and twitchy.</li>
       <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. The <b>rivals</b> button makes them easy, normal or hard: harder pays more. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
-    <p id="xrDebug">Version 31</p>
+    <p id="xrDebug">Version 32</p>
   </div>
 </div>
 
@@ -155,7 +155,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v31", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v32", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -2309,15 +2309,23 @@ var DRIVER_EYE_LOCAL=new THREE.Vector3(-.38,1.45,.30);
 function faceDriver(obj,x,y,z){ obj.position.set(x,y,z);
   obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(DRIVER_EYE_LOCAL,obj.position,new THREE.Vector3(0,1,0))); }
 function onTop(obj,order){ obj.traverse(function(o){ if(o.material){ o.material.depthTest=false; o.renderOrder=order+(o.material.map?1:0); } }); }
-function panelBtn(label,color,w,h,ts,x,y){ var b=makeButton(label,"",color,w,h,ts);
-  b.userData.plate.scale.z=.15; b.userData.text.position.z=.02; b.position.set(x,y,0); return b; }
+/* v32: labels shrink to fit inside their button (they spilled over and looked off centre),
+   and the buttons are a little see-through like the panel behind them */
+function fitLabel(t,w,h,ts){ var pad=52*ts, tw=Math.max(.001,t.scale.x-pad), th=Math.max(.001,t.scale.y-36*ts);
+  var k=Math.min(1,w*.8/tw,h*.72/th); t.scale.multiplyScalar(k); }
+function panelBtn(label,color,w,h,ts,x,y){ var b=makeButton(label,"",color,w,h,ts), t=b.userData.text;
+  b.userData.plate.scale.z=.15; t.position.set(0,0,.012); b.position.set(x,y,0); /* on the button face, so it does not slide off centre at an angle */
+  var pm=b.userData.plate.material; pm.transparent=true; pm.opacity=PANEL_BTN_OPACITY; pm.depthWrite=false;
+  fitLabel(t,w,h,ts); var redraw=t.userData.redraw; t.userData.redraw=function(n){ redraw(n); fitLabel(t,w,h,ts); };
+  return b; }
+var PANEL_BACK_OPACITY=.55, PANEL_BTN_OPACITY=.8;
 var PANEL_SPOTS=[{name:"dash",at:[.26,1.1,-.42]},{name:"door",at:[-.98,1.14,-.3]},{name:"up high",at:[-1.3,1.95,-.55]}];
 var ctrlPanel={open:false,spot:0};
 var ctrlTab=new THREE.Group(); driveHud.add(ctrlTab);
 var ctrlTabBtn=panelBtn("☰ CONTROLS",0x2b2f3a,.26,.08,.00055,0,0); ctrlTab.add(ctrlTabBtn);
 faceDriver(ctrlTab,.14,1.14,-.3); onTop(ctrlTab,98); ctrlTab.visible=false;
 var ctrlBoard=new THREE.Group(); driveHud.add(ctrlBoard);
-var ctrlBack=new THREE.Mesh(new THREE.BoxGeometry(.66,.42,.012),new THREE.MeshLambertMaterial({color:0x1b1e26,emissive:0x1b1e26,emissiveIntensity:.5}));
+var ctrlBack=new THREE.Mesh(new THREE.BoxGeometry(.66,.42,.012),new THREE.MeshLambertMaterial({color:0x1b1e26,emissive:0x1b1e26,emissiveIntensity:.5,transparent:true,opacity:PANEL_BACK_OPACITY,depthWrite:false}));
 ctrlBack.position.z=-.02; ctrlBoard.add(ctrlBack);
 var ctrlTitle=flatText("CONTROLS",{fs:40,bg:null,fg:"#ffc53d",scale:.0007}); ctrlTitle.position.set(0,.175,.01); ctrlBoard.add(ctrlTitle);
 var steerL3d=panelBtn("◀",0x25a7ad,.17,.15,.0013,-.21,.05); ctrlBoard.add(steerL3d);
@@ -4019,7 +4027,7 @@ $("vrBtn").disabled=xrStarting; $("playBtn").disabled=false;
 window.__garageVR={VERSION:VERSION,DEBUG:DEBUG,viewReset:viewReset,net:net,netMessage:netMessage,netConnect:netConnect,openOnline:openOnline,onlineMake:onlineMake,onlineJoin:onlineJoin,remoteAt:remoteAt,serverNow:serverNow,onlinePlace:onlinePlace,updateRemote:updateRemote,get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
   roadProps:roadProps,roadShared:roadShared,setMood:setMood,get mood(){return mood;},LOOK:LOOK,neonSign:neonSign,neonTube:neonTube,glowPool:glowPool,neonFloorGlow:neonFloorGlow,
   shinyFloor:shinyFloor,captureRoom:captureRoom,updateLook:updateLook,get roomEnv(){return roomEnv;},lookSample:lookSample,garageFloor:floor,updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
-  get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,steerL3d:steerL3d,steerR3d:steerR3d,soundBtn3d:soundBtn3d,ctrlPanel:ctrlPanel,ctrlTab:ctrlTab,ctrlTabBtn:ctrlTabBtn,ctrlBoard:ctrlBoard,moveBtn3d:moveBtn3d,hideBtn3d:hideBtn3d,setCtrlPanel:setCtrlPanel,moveCtrlPanel:moveCtrlPanel,PANEL_SPOTS:PANEL_SPOTS,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
+  get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,steerL3d:steerL3d,steerR3d:steerR3d,soundBtn3d:soundBtn3d,ctrlPanel:ctrlPanel,ctrlBack:ctrlBack,ctrlTab:ctrlTab,ctrlTabBtn:ctrlTabBtn,ctrlBoard:ctrlBoard,moveBtn3d:moveBtn3d,hideBtn3d:hideBtn3d,setCtrlPanel:setCtrlPanel,moveCtrlPanel:moveCtrlPanel,PANEL_SPOTS:PANEL_SPOTS,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
   shopBoard:shopBoard,chest3d:chest3d,raceBtn3d:raceBtn3d,DECALS:DECALS,setPanelLayout:setPanelLayout,
   scene:scene,camera:camera,rig:rig,renderer:renderer,
   hitTargets:hitTargets,controllers:controllers,vrDebug:vrDebug,
