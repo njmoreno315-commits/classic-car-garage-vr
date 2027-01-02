@@ -1,0 +1,3 @@
+Built by blood/build.mjs with blood 0.0.30 (#b47e811c, store vintage #0a10e4f8)
+sha256 4a91fde2e074b89e4ccfd9c4f38b29796efc7d0b6233256fd7d910473fe26244
+bytes 21755

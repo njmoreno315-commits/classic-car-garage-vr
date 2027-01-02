@@ -1,10 +1,10 @@
-"""Apply only to v35 workbench branch; keeps benchTool interaction contract."""
+"""Apply only to verified v36 main with v35 workbench placeholders; keeps benchTool interaction contract."""
 from pathlib import Path
 import json,sys
 p=Path(__file__).parent;s=(p/'base.html').read_text()
 a=s.index('function benchPart(');b=s.index('/* the menu that floats over the bench',a)
 data=json.loads((p/'output/packed.json').read_text())
-new='''/* v36 original Blender workbench art, packed offline; one mesh per material.
+new='''/* v37 original Blender workbench art, packed offline; one mesh per material.
    The existing benchTool pad, invisible target, tag, action and menu stay unchanged. */
 var BENCH_ART_PACKED='''+json.dumps(data,separators=(',',':'))+''';
 function addBenchArt(parent,tool){
@@ -24,8 +24,8 @@ benchTool("decal","🏷️ DECALS",0xff8a2e,4.62,function(a){addBenchArt(a,"deca
 benchTool("repair","🔧 REPAIR",0xe63b4e,5.22,function(a){addBenchArt(a,"repair");});
 '''
 s=s[:a]+new+s[b:]
-assert s.count('VR BEST v35')==1
-s=s.replace('VR BEST v35','VR BEST v36')
-# Existing footer on branch still displays version 33; align with the runtime.
-s=s.replace('Version 33</p>','Version 36</p>')
+assert s.count('VR BEST v36')==1
+s=s.replace('VR BEST v36','VR BEST v37')
+# Existing footer on branch still displays version 34; align with the runtime.
+s=s.replace('Version 34</p>','Version 37</p>')
 (p/'index.html').write_text(s)
