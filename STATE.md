@@ -1,12 +1,12 @@
 # STATE: Classic Car Garage VR
 
-Checked against GitHub: 2027-01-02, by Claude. If GitHub says something different, GitHub wins. Fix this file in your next PR.
+Checked against GitHub: 2027-01-02, by ChatGPT. If GitHub says something different, GitHub wins. Fix this file in your next PR.
 Idea IDs on the board: B01 to B07, B20 to B22
 
 ## Live facts
 | Fact | Value | Source |
 |---|---|---|
-| What is live | VR BEST v35 at https://njmoreno315-commits.github.io/classic-car-garage-vr/. v36 (crash damage) is on branch `claude/crash-damage`, not merged | deployments on GitHub |
+| Game version in main | VR BEST v36 (crash damage #57 merged); v37 workbench art PR #56 pending. Public URL https://njmoreno315-commits.github.io/classic-car-garage-vr/; live deployment not independently reverified | GitHub merge #57 |
 | Last headset test | Latest on record: Joey, v28, Jan 1 (blue boxes blocked the view in races; fixed later). No test recorded for later versions | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
 | Players | 10 and up, nothing collected from players | `AGENTS.md`, PR #50 |
 | Online races | Built and tested with a local server only; nothing hosted | `server/README.md` |
@@ -17,11 +17,11 @@ Idea IDs on the board: B01 to B07, B20 to B22
 | Item | Owner | Status | Link |
 |---|---|---|---|
 | Headset check of v34 (T-Bucket cockpit) and v35 (workbench) | Joey | Waiting | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
-| Crash damage step 1, v36 (B22) | Claude | PR open, waiting for review and Joey | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
+| Workbench art v37 (B02) | ChatGPT | Review — reconciled with merged v36; browser and headset QA pending | [PR #56](https://github.com/njmoreno315-commits/classic-car-garage-vr/pull/56) |
 | Crash damage art: scrapes, bent and loose parts (B22) | ChatGPT | Spec posted on #10 | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
 
 ## Waiting on Joey
-- Try v35 in the headset: the T-Bucket Rod cockpit, and paint, decals and repair at the workbench.
+- Try v36 in the headset: cockpit, workbench and crash damage. Review/test v37 after Claude's exact-commit browser QA.
 - Choose and pay for a server before real online races (ROADMAP item 3).
 - Privacy review before online progress (item 4).
 - Store account and legal review before store purchases (item 5).
@@ -37,7 +37,7 @@ Idea IDs on the board: B01 to B07, B20 to B22
 4. Real floor height in VR (`local-floor`).
 
 ## Recently done
-- 2027-01-02 v36 Crash damage step 1, math in Blood (branch `claude/crash-damage`, Claude).
+- 2027-01-02 v36 Crash damage step 1, math in Blood (PR #57 merged, Claude).
 - 2027-01-02 v35 Workbench tools: paint, decals and repair (PR #52, Claude).
 - 2027-01-02 v34 T-Bucket Rod cockpit (PR #51, ChatGPT).
 - 2027-01-02 Property-based tests (PR #55, idea A23).
