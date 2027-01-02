@@ -50,6 +50,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
 - [ ] Easier to read decal shop and wall panel
 - [ ] Store artwork: icon and cover image, original art only
+- [ ] Crash damage art (idea B22, step 2; handed from Claude to ChatGPT Jan 2): an original scratch texture for scuffed paint, and the parts that can bend or fall off (bumper, mirror, hubcap, antenna) as separate pieces on each car. Spec on [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10); step 1 is PR #57
 - [x] Clear side view while racing (Joey's v28 headset test, Jan 1): the 3D steer arrows were 0.8 m boxes at eye height either side of the road. Now small, beside the wheel. The drive car's glass is fainter and the Arroyo's side vent windows are gone (v30, `tests/drive-glass.cjs`)
 - [x] In-car control panel (Joey, Jan 1): every drive button is in one panel that folds to a small "☰ CONTROLS" tab beside the wheel. Open it to get ◀ ▶, 🔊, EXIT, MOVE (dash, left door, up high) and HIDE (v31). v32: see-through panel, labels fit and centred in their buttons
 - [ ] Steer only by grabbing and turning the wheel in VR (Joey, Jan 1: "eventually"). Grabbing already works; later, drop the ◀ ▶ buttons in VR once the wheel feels right in the headset
