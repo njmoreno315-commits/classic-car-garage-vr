@@ -34,6 +34,9 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Written plan for private races: server options, monthly cost, cheating risks ([docs/private-races-plan.md](docs/private-races-plan.md))
 - [x] Horsepower on every car, and the HP that Desert Flames adds, in the garage, shop and race. 10 HP = 1 m/s of real top speed (v24). Each decal's effect now has a test
 - [x] Inside of the Arroyo Custom, part 1: the body is hollow where the driver sits, with the floor, seat and pedals lowered into it (v25). Before, the driver sat on top of a solid body and the dash and floor hump looked like big blocks
+- [x] In-world menus, step 1: paint, decals and repair at the workbench (Joey, Jan 1). Tap the spray gun, sticker sheet or wrench and its menu floats over the bench. In VR a "Workbench" sign near the start jumps you there. The old boards stay until step 2 (v35). Needs a headset test. The tools are simple shapes for ChatGPT to replace with Blender art
+- [ ] In-world menus, step 2: tap your car to sit in it, pick the race (track, rivals, race or drive test) on the in-car panel, then turn the key in the ignition to start. The old floating board goes away (Joey, Jan 1)
+- [ ] In-world menus, step 3: a short, over-the-top movie of your car heading to the track when you turn the key, skippable. In VR it plays on a giant screen while you sit still (Joey, Jan 1)
 - [ ] Later release: manual gearbox option (Joey, Dec 31: nice to have, not needed)
 
 ## ChatGPT: design

@@ -155,7 +155,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v34", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v35", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -2116,7 +2116,7 @@ var swatches=new THREE.Group(); swatches.position.set(4.9,1.55,-.2); swatches.ro
    on a flat screen they park at the sides so they never block the car. */
 var panelNear=false;
 function setPanelLayout(near){
-  panelNear=near; shopBoard.visible=chest3d.visible=near&&state.mode==="garage";
+  panelNear=near; shopBoard.visible=chest3d.visible=benchSign.visible=near&&state.mode==="garage";
   if(near){ panel.position.set(-2.95,1.98,4.75); panel.rotation.y=.62; panel.scale.setScalar(1);
     swatches.position.set(2.95,1.5,4.75); swatches.rotation.y=-.62; swatches.scale.setScalar(1); }
   else { panel.position.set(-4.9,2.1,-.2); panel.rotation.y=.62; panel.scale.setScalar(.92);
@@ -2129,6 +2129,122 @@ PAINTS.forEach(function(c,i){
   s.position.set((i%4-1.5)*.85,.4-Math.floor(i/4)*.85,0); s.castShadow=true; swatches.add(s);
   bindAction(s,{type:"paintPick",index:i});
 });
+
+/* ---------- v35 workbench tools (Joey, Jan 1 2027) ----------
+   Paint, decals and repair live on the workbench at the back wall. Tap a
+   tool and its menu floats over the bench; tap it again, or walk away, to
+   close it. The tools are simple shapes for now: ChatGPT's Blender art can
+   replace what is inside each tool's "art" group and keep the pad, the
+   hit box, the name and the action. The old boards stay until step 2. */
+var BENCH={x:4.8,top:1.175,z:-7.6}, BENCH_SPOT={x:4.8,z:-5.9};
+var benchTools=new THREE.Group(); benchTools.name="workbench tools"; garage.add(benchTools);
+var benchToolsByName={}, benchOpen=null;
+function benchTool(tool,label,padColor,x,build){
+  var g=new THREE.Group(); g.name="bench "+tool; g.position.set(x,BENCH.top,BENCH.z);
+  var pad=new THREE.Mesh(new THREE.BoxGeometry(.4,.014,.32),
+    new THREE.MeshLambertMaterial({color:padColor,emissive:padColor,emissiveIntensity:.18}));
+  pad.position.y=.007; g.add(pad); g.userData.plate=pad; /* hover and press light the pad up */
+  var art=new THREE.Group(); art.name=tool+" art"; art.position.y=.014; build(art); g.add(art);
+  bakeStatic(art); g.userData.art=art;
+  /* a generous invisible target, so a shaky ray or a small hand still hits it */
+  var hit=new THREE.Mesh(new THREE.BoxGeometry(.46,.36,.38),new THREE.MeshBasicMaterial({visible:false}));
+  hit.position.y=.18; g.add(hit); g.userData.hit=hit;
+  var tag=flatText(label,{fs:44,bg:null,fg:"#ffe9bd",scale:.0019}); tag.position.set(0,.4,0); g.add(tag); g.userData.tag=tag;
+  benchTools.add(g); benchToolsByName[tool]=g;
+  bindAction(g,{type:"benchTool",tool:tool});
+  return g;
+}
+function benchPart(parent,geo,material,x,y,z,rx,ry,rz){ var o=new THREE.Mesh(geo,material);
+  o.position.set(x,y,z); o.rotation.set(rx||0,ry||0,rz||0); o.castShadow=true; parent.add(o); return o; }
+/* spray gun: paint cup on top, body, nozzle, grip and trigger */
+benchTool("paint","🎨 PAINT",0x25a7ad,3.95,function(a){
+  var red=mat(0xc8283a,.5), steel=mat(0xc9ced6,.3,1), dark=mat(0x2b2f3a,.7);
+  benchPart(a,new THREE.CylinderGeometry(.05,.045,.1,14),mat(0x1f7a8c,.4,1),.01,.2,0);
+  benchPart(a,new THREE.BoxGeometry(.17,.05,.05),red,0,.13,0);
+  benchPart(a,new THREE.CylinderGeometry(.012,.018,.07,10),steel,-.115,.13,0,0,0,Math.PI/2);
+  benchPart(a,new THREE.BoxGeometry(.04,.12,.04),dark,.045,.05,0,0,0,-.25);
+  benchPart(a,new THREE.BoxGeometry(.012,.04,.02),steel,.005,.08,0,0,0,.3);
+});
+/* sticker sheet: a white sheet with three round decals on it */
+benchTool("decal","🏷️ DECALS",0xff8a2e,4.62,function(a){
+  benchPart(a,new THREE.BoxGeometry(.28,.008,.2),mat(0xf3efe4,.9),0,.004,0,0,.12,0);
+  [[0xff7b2e,-.07,-.04],[0xffc53d,.05,-.03],[0x5b4bc4,-.01,.05]].forEach(function(d){
+    benchPart(a,new THREE.CylinderGeometry(.04,.04,.006,16),mat(d[0],.6),d[1],.011,d[2]); });
+});
+/* wrench: handle, open jaw head and ring end */
+benchTool("repair","🔧 REPAIR",0xe63b4e,5.22,function(a){
+  var steel=mat(0xc9ced6,.3,1);
+  benchPart(a,new THREE.BoxGeometry(.24,.014,.035),steel,0,.01,0,0,.35,0);
+  var jaw=new THREE.Group(); jaw.position.set(-.13*Math.cos(.35),.01,.13*Math.sin(.35)); jaw.rotation.y=.35; a.add(jaw);
+  benchPart(jaw,new THREE.BoxGeometry(.03,.014,.075),steel,-.02,0,0);
+  benchPart(jaw,new THREE.BoxGeometry(.05,.014,.02),steel,-.045,0,-.03);
+  benchPart(jaw,new THREE.BoxGeometry(.05,.014,.02),steel,-.045,0,.03);
+  benchPart(a,new THREE.TorusGeometry(.028,.01,8,18),steel,.13*Math.cos(.35),.01,-.13*Math.sin(.35),Math.PI/2,0,0);
+});
+/* the menu that floats over the bench: one page per tool, built once */
+var benchMenu=new THREE.Group(); benchMenu.name="workbench menu"; benchMenu.position.set(BENCH.x,1.74,-7.86); benchMenu.scale.setScalar(.86); /* against the pegboard, about 2 m from the bench spot */
+benchMenu.visible=false; garage.add(benchMenu);
+var benchBack=box(1.56,1.02,.05,0x2b2f3a,.6,.3); benchBack.position.z=-.03; benchMenu.add(benchBack);
+var benchTitle=flatText("",{fs:52,bg:null,fg:"#ffc53d",scale:.0026}); benchTitle.position.set(0,.39,.01); benchMenu.add(benchTitle);
+var benchInfo=flatText("",{fs:40,bg:null,fg:"#ffe9bd",scale:.0021}); benchInfo.position.set(0,-.43,.01); benchMenu.add(benchInfo);
+var benchPages={paint:new THREE.Group(),decal:new THREE.Group(),repair:new THREE.Group()};
+Object.keys(benchPages).forEach(function(k){ benchPages[k].name="bench page "+k; benchMenu.add(benchPages[k]); });
+var benchSwatchBtns=PAINTS.map(function(c,i){
+  var b=makeButton("","",c,.3,.24); b.position.set((i%4-1.5)*.34,.13-Math.floor(i/4)*.28,.02);
+  /* flat colour, so the square shows the real paint, not a lit-up pastel of it */
+  b.userData.plate.material=new THREE.MeshBasicMaterial({color:c});
+  benchPages.paint.add(b); bindAction(b,{type:"paintPick",index:i}); return b; });
+var benchDecalBtns={};
+DECALS.concat([{id:"none"}]).forEach(function(d,i){
+  var b=makeButton("","",d.id==="none"?0x59606e:0x1f7a8c,.72,.21,.0019);
+  b.position.set(i%2?.375:-.375,.19-Math.floor(i/2)*.23,.02); benchPages.decal.add(b); benchDecalBtns[d.id]=b;
+  bindAction(b,{type:"decal",id:d.id}); });
+var benchRepairBtn=makeButton("","",0xe63b4e,1.2,.32,.0019); benchRepairBtn.position.set(0,.02,.02);
+benchPages.repair.add(benchRepairBtn); bindAction(benchRepairBtn,{type:"repair"});
+function thinBenchBtn(b){ b.userData.plate.scale.z=.22; b.userData.text.position.z=.03; return b; }
+[benchRepairBtn].concat(benchSwatchBtns,Object.keys(benchDecalBtns).map(function(k){return benchDecalBtns[k];})).forEach(thinBenchBtn);
+function fitBenchLabel(btn,text,w,h){ var t=btn.userData.text; t.userData.redraw(text);
+  t.scale.multiplyScalar(Math.min(1,w*.9/t.scale.x,h*.86/t.scale.y)); }
+function fillBenchMenu(){
+  if(!benchOpen)return;
+  if(benchOpen==="paint"){ benchTitle.userData.redraw("🎨 PICK A COLOR");
+    benchSwatchBtns.forEach(function(b,i){ fitBenchLabel(b,i===state.paint?"✓":"",.3,.24); });
+    benchInfo.userData.redraw("Now: "+PAINT_NAMES[state.paint]); }
+  else if(benchOpen==="decal"){ benchTitle.userData.redraw("🏷️ DECALS");
+    Object.keys(benchDecalBtns).forEach(function(id){ var d=decalById(id), on=state.decal===id||(id==="none"&&!state.decal);
+      var txt=id==="none"?"No decal":d.icon+" "+d.name+"\n"+(state.decals[id]!=null?(state.decals[id]?state.decals[id]+" boosted races":"recharge 🪙 "+rechargeCost(d)):"🪙 "+d.cost);
+      fitBenchLabel(benchDecalBtns[id],(on?"✓ ":"")+txt,.72,.21); });
+    benchInfo.userData.redraw("You have 🪙 "+state.coins); }
+  else { benchTitle.userData.redraw("🔧 REPAIR");
+    var r=REPAIRS[state.repairs];
+    fitBenchLabel(benchRepairBtn,r?r.icon+" Fix: "+r.label:"✅ Fully restored",1.2,.32);
+    benchInfo.userData.redraw(r?"Step "+(state.repairs+1)+" of "+REPAIRS.length+"  +30 🪙":"Drive it from the garage controls"); }
+}
+function openBench(tool){
+  if(state.mode!=="garage")return;
+  if(benchOpen===tool||!tool){ closeBench(); return; } /* the same tool again puts it away */
+  benchOpen=tool; benchMenu.visible=true; showBenchTags(false);
+  Object.keys(benchPages).forEach(function(k){ benchPages[k].visible=(k===tool); });
+  fillBenchMenu(); beep(523,.08,"sine",.07); setTimeout(function(){beep(784,.1,"sine",.07)},80);
+}
+function closeBench(){ if(!benchOpen)return; benchOpen=null; benchMenu.visible=false; showBenchTags(true); }
+/* the tool names hide while a menu is open, so they never sit on top of it */
+function showBenchTags(on){ Object.keys(benchToolsByName).forEach(function(k){ var t=benchToolsByName[k];
+  t.userData.tag.visible=on;
+  /* while a menu is open the tools' targets shrink to the bench top, so a ray at the menu's low row never catches a tool */
+  t.userData.hit.scale.y=on?1:.35; t.userData.hit.position.y=on?.18:.063; }); }
+/* in the headset, walking away from the bench puts the menu away */
+function benchTick(){
+  if(!benchOpen)return;
+  if(state.mode!=="garage"){ closeBench(); return; }
+  if(renderer.xr.isPresenting){ rig.updateMatrixWorld(true); var h=rig.localToWorld(camera.position.clone());
+    if(Math.hypot(h.x-BENCH.x,h.z-BENCH.z)>4.2)closeBench(); }
+}
+/* VR only: a sign near the start spot that jumps you to the bench, facing it */
+var benchSign=makeButton("🔧 WORKBENCH","paint · decals · repair",0x6b5bd6,1.3,.42,.0019);
+benchSign.position.set(2.95,2.95,4.75); benchSign.rotation.y=-.62; /* above the VR colour board, clear of it */ benchSign.visible=false; scene.add(benchSign);
+bindAction(benchSign,{type:"gotoBench"});
+function gotoBench(){ if(state.mode!=="garage")return; rigYaw=-localHeadYaw(); jumpTo(BENCH_SPOT); }
 
 /* In-headset toast + debug board ride on the rig so they are always in
    front of the player; both stay hidden on the flat screen. */
@@ -2464,6 +2580,7 @@ function objective(){
   return "🏆 Full collection! You restored them all — race anytime!";
 }
 function refreshHUD(){
+  fillBenchMenu(); /* v35: the workbench menu shows the same coins, paint and decals */
   $("coins").textContent=state.coins; $("level").textContent=state.level;
   $("owned").textContent=1+collectibles.filter(function(e){return e.owned;}).length;
   $("objective").textContent=objective();
@@ -2640,7 +2757,8 @@ function doCollect(entry){
 function setDriveScene(driving){
   driveCar.visible=driving; roadGroup.visible=driving;
   [garage,ground,farMesas,desertNear,starter,starterLabel,panel,swatches].forEach(function(o){ o.visible=!driving; });
-  shopBoard.visible=chest3d.visible=!driving&&panelNear;
+  shopBoard.visible=chest3d.visible=benchSign.visible=!driving&&panelNear;
+  if(driving)closeBench();
   collectibles.forEach(function(e){ e.group.visible=!driving; e.label.visible=!driving;
     e.veil.visible=!driving&&!e.owned; });
 }
@@ -2862,6 +2980,8 @@ function handleAction(a){
   else if(a.type==="rivals")doRivals();
   else if(a.type==="decal")doDecal(a.id);
   else if(a.type==="chest")openChest();
+  else if(a.type==="benchTool")openBench(a.tool);
+  else if(a.type==="gotoBench")gotoBench();
   else if(a.type==="steer"){ state.steer=a.dir; setTimeout(function(){if(state.steer===a.dir)state.steer=0;},450); beep(440,.08,"sine",.07); }
   else if(a.type==="panelOpen")setCtrlPanel(true);
   else if(a.type==="panelHide")setCtrlPanel(false);
@@ -2908,6 +3028,8 @@ function actionLabel(a){
   if(a.type==="rivals")return "RIVALS (next difficulty)";
   if(a.type==="decal")return "DECAL "+a.id;
   if(a.type==="chest")return "CHEST";
+  if(a.type==="benchTool")return {paint:"SPRAY GUN (paint)",decal:"STICKERS (decals)",repair:"WRENCH (repair)"}[a.tool];
+  if(a.type==="gotoBench")return "GO TO WORKBENCH";
   if(a.type==="exitDrive")return "EXIT DRIVE";
   if(a.type==="steer")return a.dir<0?"STEER LEFT":"STEER RIGHT";
   if(a.type==="sound")return "SOUND";
@@ -4033,7 +4155,7 @@ function animate(frameT){
     // VR input: beams, hover, trigger routes, sticks, gaze fallback.
     // Guarded internally so it can never abort drive/camera below.
     if(renderer.xr.isPresenting!==panelNear)setPanelLayout(renderer.xr.isPresenting);
-    updateVRInput(dt); pulseNext();
+    updateVRInput(dt); pulseNext(); benchTick();
     if(renderer.xr.isPresenting&&rawDt>0){ var xs=renderer.xr.getSession(); var seen=!xs||!xs.visibilityState||xs.visibilityState==="visible";
       if(lastFrameT!=null&&frameT>lastFrameT)watchFrames(seen?(frameT-lastFrameT)/1000:1,xs&&xs.frameRate); lastFrameT=frameT;
       fpsAvg+=(1/rawDt-fpsAvg)*.02;
@@ -4116,7 +4238,7 @@ refreshHUD();
 refreshDebugBoard();
 /* v22: the start buttons work once the garage has loaded (with no 3D graphics they stay off, with a plain message) */
 $("vrBtn").disabled=xrStarting; $("playBtn").disabled=false;
-window.__garageVR={VERSION:VERSION,DEBUG:DEBUG,viewReset:viewReset,net:net,netMessage:netMessage,netConnect:netConnect,openOnline:openOnline,onlineMake:onlineMake,onlineJoin:onlineJoin,remoteAt:remoteAt,serverNow:serverNow,onlinePlace:onlinePlace,updateRemote:updateRemote,get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
+window.__garageVR={VERSION:VERSION,benchTools:benchTools,benchToolsByName:benchToolsByName,benchMenu:benchMenu,benchPages:benchPages,benchSign:benchSign,benchSwatchBtns:benchSwatchBtns,benchDecalBtns:benchDecalBtns,benchRepairBtn:benchRepairBtn,openBench:openBench,closeBench:closeBench,benchState:function(){return benchOpen;},benchTick:benchTick,BENCH:BENCH,BENCH_SPOT:BENCH_SPOT,DEBUG:DEBUG,viewReset:viewReset,net:net,netMessage:netMessage,netConnect:netConnect,openOnline:openOnline,onlineMake:onlineMake,onlineJoin:onlineJoin,remoteAt:remoteAt,serverNow:serverNow,onlinePlace:onlinePlace,updateRemote:updateRemote,get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
   roadProps:roadProps,roadShared:roadShared,setMood:setMood,get mood(){return mood;},LOOK:LOOK,neonSign:neonSign,neonTube:neonTube,glowPool:glowPool,neonFloorGlow:neonFloorGlow,
   shinyFloor:shinyFloor,captureRoom:captureRoom,updateLook:updateLook,get roomEnv(){return roomEnv;},lookSample:lookSample,garageFloor:floor,updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
   get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,steerL3d:steerL3d,steerR3d:steerR3d,soundBtn3d:soundBtn3d,ctrlPanel:ctrlPanel,ctrlBack:ctrlBack,ctrlTab:ctrlTab,ctrlTabBtn:ctrlTabBtn,ctrlBoard:ctrlBoard,moveBtn3d:moveBtn3d,hideBtn3d:hideBtn3d,setCtrlPanel:setCtrlPanel,moveCtrlPanel:moveCtrlPanel,PANEL_SPOTS:PANEL_SPOTS,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
