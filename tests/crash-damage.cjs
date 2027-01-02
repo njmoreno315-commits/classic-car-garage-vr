@@ -181,8 +181,45 @@ const BOX=[-1,0.99,0.24,1.54,-2.87,2.9];
     key('w',false); g.endDrive(false); return o; });
   ok(race.rubDents>=1&&race.rubRight,'a rival rubbing your right side scuffs the right side');
   ok(race.edgeDents>race.rubDents&&race.edgeRight,'grinding along the right road edge scuffs the right side ('+race.edgeDents+' dents)');
+  // v38 crash sound: head-on hits crunch, side hits scrape, harder hits are louder
+  const snd=await page.evaluate(()=>{ const g=window.__garageVR; g.state.car='kustom'; g.useDriveCar('kustom');
+    g.crashHit(0,0,.5,30); const a=g.lastCrashSound(); g.crashHit(3,0,.5,10); const b=g.lastCrashSound(); g.crashHit(1,0,.5,60); const c=g.lastCrashSound();
+    const before=g.lastCrashSound(); g.crashHit(0,0,.5,1); const slow=g.lastCrashSound()===before;
+    return {a,b,c,slow}; });
+  ok(snd.a.kind==='crunch'&&snd.b.kind==='scrape'&&snd.c.kind==='crunch'&&snd.c.strength>snd.a.strength&&snd.slow,'hits crunch, side rubs scrape, harder is louder, a bump under 2 m/s is silent');
+  // v38: dents on the other cars show on their garage copies after a reload (v36 only redrew the first car)
+  await page.evaluate(()=>{ const g=window.__garageVR; g.state.damage.sedan=g.state.damage.kustom.slice(0,9); g.saveGame(); });
+  await page.reload(); await page.waitForFunction(()=>window.__garageVR&&window.__garageVR.damage.ready);
+  const sedanKept=await page.evaluate(()=>{ const g=window.__garageVR, e=g.collectibles.find(x=>x.kind==='sedan'); return g.dentCount('sedan')===1&&e.group.userData.dmgReady===true; });
+  ok(sedanKept,'after a reload the garage Skyline Sedan shows its dent too');
   ok(errs.length===0,'no page errors'+(errs.length?': '+errs.join(' | '):''));
   await page.close();
+
+  // ---- v38: on a phone, the Fix dents button ----
+  const {devices}=require('playwright');
+  const phoneCtx=await browser.newContext({...devices['Pixel 7']}); const phone=await phoneCtx.newPage(); const perrs=[];
+  phone.on('pageerror',e=>perrs.push(e.message));
+  await phone.goto(URL_); await phone.evaluate(()=>localStorage.clear()); await phone.reload();
+  await phone.waitForFunction(()=>window.__garageVR&&window.__garageVR.damage.ready,null,{timeout:20000}); await phone.tap('#playBtn');
+  const btn=()=>phone.evaluate(()=>{ const b=document.getElementById('fixDentsBtn'); return {hidden:b.classList.contains('hidden'),text:b.textContent}; });
+  const p0=await btn();
+  await phone.evaluate(()=>{ const g=window.__garageVR; g.state.coins=3; g.crashHit(0,0,.3,25); g.crashHit(3,.2,.4,20); g.refreshDamage('kustom'); g.saveGame(); });
+  await phone.evaluate(()=>window.__garageVR.refreshHUD());
+  const p1=await btn(); const cost=await phone.evaluate(()=>window.__garageVR.damageCost('kustom'));
+  await phone.tap('#fixDentsBtn'); await phone.waitForTimeout(200);
+  const p2=await phone.evaluate(()=>({dents:window.__garageVR.dentCount('kustom'),coins:window.__garageVR.state.coins,toast:document.getElementById('toast').textContent}));
+  await phone.evaluate(c=>{ window.__garageVR.state.coins=c+10; },cost);
+  await phone.tap('#fixDentsBtn'); await phone.waitForTimeout(200);
+  const p3=await phone.evaluate(()=>({dents:window.__garageVR.dentCount('kustom'),coins:window.__garageVR.state.coins,hidden:document.getElementById('fixDentsBtn').classList.contains('hidden')}));
+  // hidden while driving
+  const p4=await phone.evaluate(()=>{ const g=window.__garageVR; g.crashHit(0,0,.3,25); g.startDrive(false); const h=document.getElementById('fixDentsBtn').classList.contains('hidden'); g.endDrive(false); return h&&!document.getElementById('fixDentsBtn').classList.contains('hidden'); });
+  ok(p0.hidden,'phone: no Fix dents button while the car has no dents');
+  ok(!p1.hidden&&/Fix 2 dents · 🪙 \d+/.test(p1.text),'phone: with dents the button shows the count and price ('+p1.text+')');
+  ok(p2.dents===2&&p2.coins===3&&/costs/.test(p2.toast),'phone: without enough coins a tap fixes and charges nothing');
+  ok(p3.dents===0&&p3.coins===10&&p3.hidden,'phone: with enough coins a tap fixes the dents, charges '+cost+' once and hides the button');
+  ok(p4,'phone: the button hides while driving and comes back in the garage');
+  ok(perrs.length===0,'phone: no page errors'+(perrs.length?': '+perrs.join(' | '):''));
+  await phoneCtx.close();
 
   // ---- 3. without WebAssembly ----
   const noWasm=await open(async route=>{ const res=await route.fetch(); let body=await res.text();

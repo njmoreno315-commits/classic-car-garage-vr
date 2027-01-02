@@ -83,6 +83,7 @@
 <footer class="hud" id="bottombar">
   <div id="controls">
     <button id="repairBtn">🔧 Repair</button>
+    <button id="fixDentsBtn" class="hidden">🔨 Fix dents</button>
     <button id="paintBtn" class="secondary">🎨 Paint</button>
     <button id="raceBtn" class="drive">🏆 Race</button>
     <button id="onlineBtn" class="drive">👥 Race friends</button>
@@ -144,7 +145,7 @@
       <li><b>Drive any car you collect.</b> Point at a car you own (or tap the <b>Car</b> button) to pick it for Drive Test and races. Each one feels different: the pickup starts quick and is happy on the dirt, the sedan is smooth but slow to turn, the hot rod is fastest and twitchy.</li>
       <li><b>Race</b> three rivals for XP and coins. The <b>track</b> button picks one of three roads: short, medium or long. The <b>rivals</b> button makes them easy, normal or hard: harder pays more. Steer into the curves. Every 3 finished races wins a <b>free chest</b>. <b>Drive Test</b> is free practice: it puts you in the driver seat of a top-down Arroyo Custom: <b>squeeze to grab the wheel</b> and turn it (or use a thumbstick), <b>right trigger = gas</b>, <b>left trigger = brake</b>, <b>hold B/Y</b> exits. Press a thumbstick in to re-center your seat.</li>
     </ol>
-    <p id="xrDebug">Version 37</p>
+    <p id="xrDebug">Version 38</p>
   </div>
 </div>
 
@@ -155,7 +156,7 @@
 function init(){
 var $=function(id){return document.getElementById(id)};
 /* v22: players never see test readouts. ?debug=1 on the link brings them back for a headset test. */
-var VERSION="VR BEST v37", DEBUG=/[?&]debug=1\b/.test(location.search);
+var VERSION="VR BEST v38", DEBUG=/[?&]debug=1\b/.test(location.search);
 function logInfo(){ if(DEBUG&&window.console)console.log.apply(console,["["+VERSION+"]"].concat([].slice.call(arguments))); }
 if(DEBUG)window.addEventListener("error",function(e){var t=$("toast");t.textContent="Oops: "+(e.message||"error");t.classList.add("show");});
 
@@ -242,6 +243,36 @@ function beep(f,d,type,g){ if(soundMuted||menuPaused)return; var ac=audio(); if(
 function jingle(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.22,"triangle",.14)},i*110); }); }
 function coinSound(){ beep(1318,.09,"square",.06); setTimeout(function(){beep(1760,.16,"square",.06)},70); }
 /* V8 engine + wind synth: crank -> putt-putt idle -> rev with speed */
+/* v38 crash sound, made here from noise and tones (no sound files). kind "crunch" is a
+   head-on hit: a low thud, a crumple of noise and a short metal clank. "scrape" is a side rub:
+   a gritty hiss that slides down. strength 0..1 sets how loud and how long. */
+var crashSoundAt=0, lastCrashSound=null, crashNoise=null;
+function crashSound(kind,strength){
+  strength=Math.max(.15,Math.min(1,strength||0));
+  lastCrashSound={kind:kind,strength:strength};
+  if(soundMuted||menuPaused)return; var ac=audio(); if(!ac)return;
+  var t=ac.currentTime; if(t-crashSoundAt<.12)return; crashSoundAt=t; /* two hits in one moment make one sound */
+  if(!crashNoise){ crashNoise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate); var d=crashNoise.getChannelData(0); for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1; }
+  var out=ac.createGain(); out.gain.value=.22+.28*strength; out.connect(ac.destination);
+  var n=ac.createBufferSource(); n.buffer=crashNoise; n.playbackRate.value=kind==="scrape"?.6:1;
+  var f=ac.createBiquadFilter(), ng=ac.createGain(); n.connect(f); f.connect(ng); ng.connect(out);
+  if(kind==="scrape"){
+    var len=.35+.45*strength; f.type="bandpass"; f.Q.value=1.4;
+    f.frequency.setValueAtTime(2600,t); f.frequency.exponentialRampToValueAtTime(900,t+len);
+    ng.gain.setValueAtTime(.0001,t); ng.gain.exponentialRampToValueAtTime(.55,t+.04); ng.gain.exponentialRampToValueAtTime(.001,t+len);
+    n.start(t,Math.random()*.5,len+.05);
+  } else {
+    var len2=.25+.3*strength; f.type="lowpass"; f.frequency.setValueAtTime(3200,t); f.frequency.exponentialRampToValueAtTime(400,t+len2);
+    ng.gain.setValueAtTime(.9,t); ng.gain.exponentialRampToValueAtTime(.001,t+len2);
+    n.start(t,Math.random()*.5,len2+.05);
+    var th=ac.createOscillator(), tg=ac.createGain(); th.type="sine";
+    th.frequency.setValueAtTime(110,t); th.frequency.exponentialRampToValueAtTime(42,t+.22);
+    tg.gain.setValueAtTime(.9,t); tg.gain.exponentialRampToValueAtTime(.001,t+.3); th.connect(tg); tg.connect(out); th.start(t); th.stop(t+.32);
+    [523,797,1187].forEach(function(fr,i){ var o=ac.createOscillator(), g=ac.createGain(); o.type="triangle"; o.frequency.value=fr*(.96+Math.random()*.08);
+      g.gain.setValueAtTime(.0001,t+.02); g.gain.exponentialRampToValueAtTime(.18/(i+1),t+.03); g.gain.exponentialRampToValueAtTime(.001,t+.18+.1*strength);
+      o.connect(g); g.connect(out); o.start(t+.02); o.stop(t+.32); });
+  }
+}
 var engine=null, soundMuted=false, enginePitch=1;
 function startEngine(){
   var ac=audio(); if(!ac||engine)return;
@@ -2451,7 +2482,7 @@ var damage={ready:false,failed:false,api:null,fresh:0,bounds:{},edgeAt:0};
   if(!BLOOD_DAMAGE_WASM||typeof WebAssembly!=="object"){ damage.failed=true; return; }
   try{ var bin=atob(BLOOD_DAMAGE_WASM),bytes=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
     WebAssembly.instantiate(bytes,{}).then(function(r){ var e=r.instance.exports; if(e.__wasm_call_ctors)e.__wasm_call_ctors();
-      damage.api=e; damage.ready=true; Object.keys(state.damage).forEach(refreshDamage); })
+      damage.api=e; damage.ready=true; Object.keys(state.damage).forEach(function(k){ refreshDamage(k); }); if(typeof refreshHUD==="function")refreshHUD(); })
     .catch(function(err){ damage.failed=true; if(window.console)console.warn("["+VERSION+"] crash damage off",err); });
   }catch(err){ damage.failed=true; }
 })();
@@ -2543,7 +2574,9 @@ function refreshDamage(kind,driveOnly){
 }
 /* a hit on the car you drive. side: 0 front, 1 rear, 2 left, 3 right. along: -1..1 across that side */
 function crashHit(side,along,height,speed){
-  if(!damage.ready||speed<2)return;
+  if(speed<2)return;
+  crashSound(side>=2?"scrape":"crunch",speed/35); /* v38: heard even where dents can't be drawn */
+  if(!damage.ready)return;
   var kind=driveKind,d=new Float64Array(DENT),list=new Float64Array(MAX_DENTS*DENT),cur=state.damage[kind]||[];
   bloodCall("cd_dent",[side,along,height,speed,new Float64Array(carBounds(kind)),d],[5]);
   list.set(cur); var n=bloodCall("cd_add",[list,cur.length/DENT,d],[0]);
@@ -2552,6 +2585,7 @@ function crashHit(side,along,height,speed){
 }
 function doFixDamage(){
   if(state.mode!=="garage")return;
+  if(!damage.ready)return; /* the price comes from Blood, so never fix before it has loaded */
   var kind=state.car,cost=damageCost(kind); if(!dentCount(kind))return;
   if(state.coins<cost){ toast("🪙 Fixing the dents costs "+cost+" coins. You have "+state.coins+"."); beep(220,.25,"sawtooth",.07); return; }
   state.coins-=cost; state.damage[kind]=[]; refreshDamage(kind);
@@ -2705,6 +2739,10 @@ function refreshHUD(){
   var next=REPAIRS[state.repairs];
   $("repairBtn").textContent=next?("🔧 "+next.label):"🔧 All fixed!";
   $("repairBtn").disabled=!next||state.mode==="drive";
+  /* v38: phones can't reach the workbench, so fixing dents has its own button (same fix, same price) */
+  var dn=typeof dentCount==="function"&&damage.ready?dentCount(state.car):0;
+  $("fixDentsBtn").classList.toggle("hidden",!dn||state.mode==="drive");
+  if(dn)$("fixDentsBtn").textContent="🔨 Fix "+dn+" dent"+(dn>1?"s":"")+" · 🪙 "+damageCost(state.car);
   $("driveBtn").textContent=state.mode==="drive"?"↩ Back to Garage":"🏁 Drive Test";
   refreshDebugBoard();
   var inDrive=state.mode==="drive";
@@ -3884,6 +3922,7 @@ addEventListener("blur",function(){ keys={}; state.steer=0; orbit.dragging=false
 
 /* ---------- DOM buttons ---------- */
 $("repairBtn").addEventListener("click",doRepair);
+$("fixDentsBtn").addEventListener("click",function(){ audio(); doFixDamage(); });
 $("paintBtn").addEventListener("click",function(){doPaint();});
 $("raceBtn").addEventListener("click",startRace);
 $("onlineBtn").addEventListener("click",function(){ audio(); openOnline(); });
@@ -4150,7 +4189,7 @@ function updateRivals(dt,frozen){
       else if(dz>0){ state.speed=Math.min(state.speed,r.v*.9); r.dist=Math.max(r.dist,myD+4.7); }
       else r.v=Math.min(r.v,state.speed*.9);
       state.wasSpeed=state.speed;
-      if(race.time>race.bumpAt){ race.bumpAt=race.time+.8; beep(140,.18,"sawtooth",.08); hapticAll(.8,120);
+      if(race.time>race.bumpAt){ race.bumpAt=race.time+.8; hapticAll(.8,120); /* the crash sound comes from crashHit */
         if(hitSide>=2)crashHit(hitSide,Math.max(-1,Math.min(1,-dz/4.6)),.35,6+Math.abs(hitV));
         else crashHit(hitSide,Math.max(-1,Math.min(1,(r.x-state.carX)/2)),.3,Math.abs(hitV)*1.5+4); }
     }
@@ -4217,7 +4256,7 @@ function updateDrive(dt){
   state.carX=Math.max(-edge,Math.min(edge,state.carX+lateral*dt));
   /* v36: grinding along the road edge in a race scuffs that side */
   if(race&&!frozen&&Math.abs(state.carX)>=edge-1e-6&&lateral*state.carX>0&&speed>12&&race.time>damage.edgeAt){
-    damage.edgeAt=race.time+1.5; crashHit(state.carX>0?3:2,Math.random()-.5,.3,speed*.4); beep(110,.2,"sawtooth",.06); hapticAll(.5,90); }
+    damage.edgeAt=race.time+1.5; crashHit(state.carX>0?3:2,Math.random()-.5,.3,speed*.4); hapticAll(.5,90); }
   if(race){ /* a curve pulls the car to the outside, but never off the road by itself */
     var pull=-sumBends(track().turns,race.dist)[2]*speed*speed*.22, room=2.9-state.carX*(pull<0?-1:1);
     state.carX+=pull*Math.max(0,Math.min(1,room))*dt;
@@ -4261,7 +4300,7 @@ function updateDrive(dt){
       cone.userData.hit=true; cone.rotation.x=-1.4; cone.position.y=.3;
       crashHit(0,(cone.position.x-state.carX)/1.05,.25,state.speed);
       state.driveCoins=Math.max(0,state.driveCoins-5); state.speed*=.55; state.wasSpeed=state.speed;
-      beep(160,.3,"sawtooth",.1); hapticAll(1,180);
+      hapticAll(1,180); /* v38: crashHit above plays the crash sound */
       toast("💥 Cone! −5 🪙",2000);
       drawDashText();
     }
@@ -4374,7 +4413,7 @@ refreshHUD();
 refreshDebugBoard();
 /* v22: the start buttons work once the garage has loaded (with no 3D graphics they stay off, with a plain message) */
 $("vrBtn").disabled=xrStarting; $("playBtn").disabled=false;
-window.__garageVR={VERSION:VERSION,orbit:orbit,damage:damage,crashHit:crashHit,refreshDamage:refreshDamage,doFixDamage:doFixDamage,damageCost:damageCost,dentCount:dentCount,damageRoots:damageRoots,paintMeshes:paintMeshes,benchFixBtn:benchFixBtn,starter:starter,bloodCall:bloodCall,benchTools:benchTools,benchToolsByName:benchToolsByName,benchMenu:benchMenu,benchPages:benchPages,benchSign:benchSign,benchSwatchBtns:benchSwatchBtns,benchDecalBtns:benchDecalBtns,benchRepairBtn:benchRepairBtn,openBench:openBench,closeBench:closeBench,benchState:function(){return benchOpen;},benchTick:benchTick,BENCH:BENCH,BENCH_SPOT:BENCH_SPOT,DEBUG:DEBUG,viewReset:viewReset,net:net,netMessage:netMessage,netConnect:netConnect,openOnline:openOnline,onlineMake:onlineMake,onlineJoin:onlineJoin,remoteAt:remoteAt,serverNow:serverNow,onlinePlace:onlinePlace,updateRemote:updateRemote,get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
+window.__garageVR={VERSION:VERSION,refreshHUD:refreshHUD,crashSound:crashSound,lastCrashSound:function(){ return lastCrashSound; },orbit:orbit,damage:damage,crashHit:crashHit,refreshDamage:refreshDamage,doFixDamage:doFixDamage,damageCost:damageCost,dentCount:dentCount,damageRoots:damageRoots,paintMeshes:paintMeshes,benchFixBtn:benchFixBtn,starter:starter,bloodCall:bloodCall,benchTools:benchTools,benchToolsByName:benchToolsByName,benchMenu:benchMenu,benchPages:benchPages,benchSign:benchSign,benchSwatchBtns:benchSwatchBtns,benchDecalBtns:benchDecalBtns,benchRepairBtn:benchRepairBtn,openBench:openBench,closeBench:closeBench,benchState:function(){return benchOpen;},benchTick:benchTick,BENCH:BENCH,BENCH_SPOT:BENCH_SPOT,DEBUG:DEBUG,viewReset:viewReset,net:net,netMessage:netMessage,netConnect:netConnect,openOnline:openOnline,onlineMake:onlineMake,onlineJoin:onlineJoin,remoteAt:remoteAt,serverNow:serverNow,onlinePlace:onlinePlace,updateRemote:updateRemote,get menuPaused(){return menuPaused;},get resumeWait(){return resumeWait;},get audioState(){return AC&&AC.state;},rayVisuals:rayVisuals,attachSessionInput:attachSessionInput,quality:quality,QUALITY:QUALITY,STEADY:STEADY,SHARP_KEY:SHARP_KEY,headset:headset,headsetFrom:headsetFrom,headsetSettings:headsetSettings,pickScale:pickScale,setQuality:setQuality,startSteady:startSteady,watchFrames:watchFrames,endSteady:endSteady,qualityText:qualityText,
   roadProps:roadProps,roadShared:roadShared,setMood:setMood,get mood(){return mood;},LOOK:LOOK,neonSign:neonSign,neonTube:neonTube,glowPool:glowPool,neonFloorGlow:neonFloorGlow,
   shinyFloor:shinyFloor,captureRoom:captureRoom,updateLook:updateLook,get roomEnv(){return roomEnv;},lookSample:lookSample,garageFloor:floor,updateHands:updateHands,handPts:handPts,get handOn(){return handOn;},handMode:handMode,handFist:handFist,controllerHandPose:controllerHandPose,fingerInputs:fingerInputs,handBones:handBones,handBalls:handBalls,HAND_JOINTS:HAND_JOINTS,HAND_BONES:HAND_BONES,HAND_GRIP_FIX:HAND_GRIP_FIX,wheelGrabs:function(){return wheelGrabs;},CAR_SPECS:CAR_SPECS,selectCar:selectCar,doCar:doCar,useDriveCar:useDriveCar,driveBodies:driveBodies,collectibles:collectibles,
   get driveShift(){return driveShift;},get driveKind(){return driveKind;},SEAT_EYE:SEAT_EYE,driveHud:driveHud,steerL3d:steerL3d,steerR3d:steerR3d,soundBtn3d:soundBtn3d,ctrlPanel:ctrlPanel,ctrlBack:ctrlBack,ctrlTab:ctrlTab,ctrlTabBtn:ctrlTabBtn,ctrlBoard:ctrlBoard,moveBtn3d:moveBtn3d,hideBtn3d:hideBtn3d,setCtrlPanel:setCtrlPanel,moveCtrlPanel:moveCtrlPanel,PANEL_SPOTS:PANEL_SPOTS,fmtTime:fmtTime,dashLabel:dashLabel,loadGame:loadGame,saveGame:saveGame,SAVE_KEY:SAVE_KEY,RIVAL_LEVELS:RIVAL_LEVELS,doRivals:doRivals,rivalsBtn3d:rivalsBtn3d,TRACKS:TRACKS,track:track,doTrack:doTrack,trackBtn3d:trackBtn3d,startArch:startArch,sumBends:sumBends,bendAt:bendAt,road:road,desert:desert,ground:ground,coinsPool:coinsPool,finishArch:finishArch,state:state,rivals:rivals,startRace:startRace,openChest:openChest,doDecal:doDecal,saveGame:saveGame,
