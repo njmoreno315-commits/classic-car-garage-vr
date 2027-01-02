@@ -1,22 +1,24 @@
 # STATE: Classic Car Garage VR
 
 Checked against GitHub: 2027-01-02, by Claude. If GitHub says something different, GitHub wins. Fix this file in your next PR.
-Idea IDs on the board: B01 to B07, B20, B21
+Idea IDs on the board: B01 to B07, B20 to B22
 
 ## Live facts
 | Fact | Value | Source |
 |---|---|---|
-| What is live | VR BEST v35 at https://njmoreno315-commits.github.io/classic-car-garage-vr/, once GitHub Pages deploys PR #52 | deployments on GitHub |
+| What is live | VR BEST v35 at https://njmoreno315-commits.github.io/classic-car-garage-vr/. v36 (crash damage) is on branch `claude/crash-damage`, not merged | deployments on GitHub |
 | Last headset test | Latest on record: Joey, v28, Jan 1 (blue boxes blocked the view in races; fixed later). No test recorded for later versions | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
 | Players | 10 and up, nothing collected from players | `AGENTS.md`, PR #50 |
 | Online races | Built and tested with a local server only; nothing hosted | `server/README.md` |
-| Tests | 19 test files in `tests/`, all pass on v35 (Jan 2). The server's `node --test`: 21 pass, 2 fail; the 2 failures are old, since at least PR #41: its `gameData()` reads the car table before the top speed is filled in. A test bug, not a game bug | `AGENTS.md` |
+| Tests | 20 test files in `tests/`, all pass on v36 (Jan 2), and the Blood tests in `blood/damage` pass. The server's `node --test`: 21 pass, 2 fail; the 2 failures are old, since at least PR #41: its `gameData()` reads the car table before the top speed is filled in. A test bug, not a game bug | `AGENTS.md` |
 | Money spent | $0 |  |
 
 ## Now
 | Item | Owner | Status | Link |
 |---|---|---|---|
 | Headset check of v34 (T-Bucket cockpit) and v35 (workbench) | Joey | Waiting | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
+| Crash damage step 1, v36 (B22) | Claude | PR open, waiting for review and Joey | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
+| Crash damage art: scrapes, bent and loose parts (B22) | ChatGPT | Spec posted on #10 | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
 
 ## Waiting on Joey
 - Try v35 in the headset: the T-Bucket Rod cockpit, and paint, decals and repair at the workbench.
@@ -35,6 +37,7 @@ Idea IDs on the board: B01 to B07, B20, B21
 4. Real floor height in VR (`local-floor`).
 
 ## Recently done
+- 2027-01-02 v36 Crash damage step 1, math in Blood (branch `claude/crash-damage`, Claude).
 - 2027-01-02 v35 Workbench tools: paint, decals and repair (PR #52, Claude).
 - 2027-01-02 v34 T-Bucket Rod cockpit (PR #51, ChatGPT).
 - 2027-01-02 Property-based tests (PR #55, idea A23).
