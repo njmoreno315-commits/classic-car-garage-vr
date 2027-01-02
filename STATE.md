@@ -10,7 +10,7 @@ Idea IDs on the board: B01 to B07, B20, B21
 | Last headset test | Latest on record: Joey, v28, Jan 1 (blue boxes blocked the view in races; fixed later). No test recorded for later versions | [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10) |
 | Players | 10 and up, nothing collected from players | `AGENTS.md`, PR #50 |
 | Online races | Built and tested with a local server only; nothing hosted | `server/README.md` |
-| Tests | 17 test files in `tests/` on `main`; PR #52 (workbench) and the property-tests PR each add one | `AGENTS.md` |
+| Tests | 17 test files in `tests/` on `main`; PR #52 (workbench) and PR #55 (property tests) each add one | `AGENTS.md` |
 | Money spent | $0 |  |
 
 ## Now
@@ -18,11 +18,11 @@ Idea IDs on the board: B01 to B07, B20, B21
 |---|---|---|---|
 | C4 T-Bucket Rod cockpit, v34 | ChatGPT | Review | [PR #51](https://github.com/njmoreno315-commits/classic-car-garage-vr/pull/51) |
 | Workbench tools: paint, decals, repair, v35 | Claude | Review | [PR #52](https://github.com/njmoreno315-commits/classic-car-garage-vr/pull/52) |
-| Property-based tests for the game's math (idea A23) | Claude | Review | branch `claude/property-tests` |
+| Property-based tests for the game's math (idea A23) | Claude | Review | [PR #55](https://github.com/njmoreno315-commits/classic-car-garage-vr/pull/55) |
 
 ## Waiting on Joey
 - Merge or test PR #51 and PR #52 (both need a headset check).
-- Merge the property-tests PR (tests only; the game file is unchanged, so no headset check is needed).
+- Merge PR #55, property tests (tests only; the game file is unchanged, so no headset check is needed).
 - Choose and pay for a server before real online races (ROADMAP item 3).
 - Privacy review before online progress (item 4).
 - Store account and legal review before store purchases (item 5).
