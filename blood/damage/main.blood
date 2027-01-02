@@ -1,0 +1,499 @@
+namespace damage
+
+// Crash damage for Classic Car Garage VR (idea B22). Blood does the math, JavaScript draws.
+// Built to WebAssembly by blood/build.mjs and embedded in index.html.
+//
+// A dent is 9 numbers, in the car's own coordinates (front is -z, right is +x, y is up):
+//   cx cy cz   where it hit
+//   dx dy dz   which way the metal was pushed (unit length)
+//   depth      how far the middle moved, in meters
+//   radius     how far the dent reaches
+//   scrape     0..1, how much paint is scuffed
+
+pub const DENT: u64 = 9
+pub const MAX_DENTS: u64 = 12
+pub const MAX_DEPTH: f64 = 0.3
+
+fn clampf(x: f64, lo: f64, hi: f64) -> f64 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+// how strong a dent is at squared distance s2 (in radii): 1 in the middle, smoothly 0 at the rim
+pub fn falloff(s2: f64) -> f64 {
+    if s2 >= 1.0 { 0.0 } else { (1.0 - s2) * (1.0 - s2) }
+}
+
+// One dent from a hit. side: 0 front, 1 rear, 2 left, 3 right. along: -1..1 across that side
+// (left to right for front and rear, front to back for the sides). height: 0..1 from the
+// bottom of the body. speed: how hard, in meters per second. bounds: minx maxx miny maxy minz maxz.
+pub fn dent_from_hit(side: u64, along: f64, height: f64, speed: f64, bounds: [f64], mut out: [f64]) {
+    let a = clampf(along, -1.0, 1.0)
+    let h = clampf(height, 0.0, 1.0)
+    let v = clampf(speed, 0.0, 60.0)
+    let minx = bounds[0]
+    let maxx = bounds[1]
+    let miny = bounds[2]
+    let maxy = bounds[3]
+    let minz = bounds[4]
+    let maxz = bounds[5]
+    let midx = (minx + maxx) / 2.0
+    let midz = (minz + maxz) / 2.0
+    let y = miny + (maxy - miny) * (0.2 + 0.5 * h)
+    let cx = midx
+    let cz = midz
+    let dx: f64 = 0.0
+    let dz: f64 = 0.0
+    if side == 0 { cx = midx + a * (maxx - minx) * 0.4; cz = minz + 0.06; dz = 1.0 }
+    else if side == 1 { cx = midx + a * (maxx - minx) * 0.4; cz = maxz - 0.06; dz = -1.0 }
+    else if side == 2 { cx = minx + 0.04; cz = midz + a * (maxz - minz) * 0.42; dx = 1.0 }
+    else { cx = maxx - 0.04; cz = midz + a * (maxz - minz) * 0.42; dx = -1.0 }
+    let sides = side >= 2
+    out[0] = cx
+    out[1] = y
+    out[2] = cz
+    out[3] = dx
+    out[4] = 0.0
+    out[5] = dz
+    // side swipes mostly scuff the paint; head-on hits mostly dent it
+    out[6] = if sides { clampf(0.02 + v * 0.003, 0.0, 0.1) } else { clampf(0.05 + v * 0.008, 0.0, MAX_DEPTH) }
+    out[7] = if sides { clampf(0.5 + v * 0.012, 0.0, 0.85) } else { clampf(0.45 + v * 0.012, 0.0, 0.8) }
+    out[8] = if sides { 1.0 } else { clampf(v / 40.0, 0.0, 0.6) }
+}
+
+// Add a dent to a list of n dents; returns the new count. A hit close to an old dent, pushed the
+// same way, deepens it instead of adding one, and the list never grows past MAX_DENTS: when it is
+// full, the new dent merges into the nearest one.
+pub fn add_dent(mut dents: [f64], n: u64, d: [f64]) -> u64 {
+    let best: u64 = n
+    let best_d2: f64 = 1.0e30
+    for i in 0..n {
+        let o = i * DENT
+        let ex = dents[o] - d[0]
+        let ey = dents[o + 1] - d[1]
+        let ez = dents[o + 2] - d[2]
+        let d2 = ex * ex + ey * ey + ez * ez
+        let same = dents[o + 3] * d[3] + dents[o + 4] * d[4] + dents[o + 5] * d[5] > 0.7
+        if same && d2 < best_d2 { best = i; best_d2 = d2 }
+    }
+    let reach = if best < n { 0.6 * dents[best * DENT + 7] } else { 0.0 }
+    if best < n && (best_d2 < reach * reach || n >= MAX_DENTS) {
+        let o = best * DENT
+        dents[o + 6] = clampf(dents[o + 6] + d[6] * 0.6, 0.0, MAX_DEPTH)
+        dents[o + 7] = clampf(if d[7] > dents[o + 7] { d[7] } else { dents[o + 7] }, 0.0, 0.85)
+        dents[o + 8] = clampf(dents[o + 8] + d[8] * 0.5, 0.0, 1.0)
+        return n
+    }
+    if n >= MAX_DENTS {
+        // full and nothing pushed the same way: make the shallowest dent the new one
+        let low: u64 = 0
+        for i in 1..n { if dents[i * DENT + 6] < dents[low * DENT + 6] { low = i } }
+        for k in 0..DENT { dents[low * DENT + k] = d[k] }
+        return n
+    }
+    for k in 0..DENT { dents[n * DENT + k] = d[k] }
+    n + 1
+}
+
+// Coins to fix every dent: 5 per dent plus more for deep dents and scuffed paint, in steps of 5.
+pub fn repair_cost(dents: [f64], n: u64) -> u64 {
+    let total: f64 = 0.0
+    for i in 0..n {
+        let o = i * DENT
+        total += 5.0 + dents[o + 6] * 220.0 + dents[o + 8] * dents[o + 7] * 10.0
+    }
+    if n == 0 { return 0 }
+    let steps = (total / 5.0 + 0.999).to_u64()
+    steps * 5
+}
+
+// Move every point of one mesh. base and nrm are the undamaged positions and normals (x y z
+// per point, in the mesh's own coordinates). xf is 32 numbers: the 4x4 matrix from the mesh to
+// the car (column-major, as three.js stores it) and then its inverse. Writes the dented
+// positions, the tilted normals (so the light shows the dent) and a paint shade per point
+// (1 = clean, lower = scuffed paint, above 1 = a light scratch line). Returns how many points moved.
+pub fn deform(base: [f32], nrm: [f32], dents: [f64], n: u64, xf: [f64], mut pos: [f32], mut onrm: [f32], mut col: [f32]) -> u64 {
+    let count = base.len() / 3
+    let moved: u64 = 0
+    for i in 0..count {
+        let j = i * 3
+        let lx = base[j].to_f64()
+        let ly = base[j + 1].to_f64()
+        let lz = base[j + 2].to_f64()
+        // into the car's coordinates
+        let px = xf[0] * lx + xf[4] * ly + xf[8] * lz + xf[12]
+        let py = xf[1] * lx + xf[5] * ly + xf[9] * lz + xf[13]
+        let pz = xf[2] * lx + xf[6] * ly + xf[10] * lz + xf[14]
+        let nx0 = nrm[j].to_f64()
+        let ny0 = nrm[j + 1].to_f64()
+        let nz0 = nrm[j + 2].to_f64()
+        let nx = xf[0] * nx0 + xf[4] * ny0 + xf[8] * nz0
+        let ny = xf[1] * nx0 + xf[5] * ny0 + xf[9] * nz0
+        let nz = xf[2] * nx0 + xf[6] * ny0 + xf[10] * nz0
+        let ox: f64 = 0.0
+        let oy: f64 = 0.0
+        let oz: f64 = 0.0
+        let gx: f64 = 0.0
+        let gy: f64 = 0.0
+        let gz: f64 = 0.0
+        let scuff: f64 = 0.0
+        for k in 0..n {
+            let o = k * DENT
+            let r = dents[o + 7]
+            let ex = px - dents[o]
+            let ey = py - dents[o + 1]
+            let ez = pz - dents[o + 2]
+            let s2 = (ex * ex + ey * ey + ez * ez) / (r * r)
+            if s2 < 1.0 {
+                let w = falloff(s2)
+                let depth = dents[o + 6]
+                let ndot = nx * dents[o + 3] + ny * dents[o + 4] + nz * dents[o + 5]
+                // only the side of the car facing the hit gives way
+                let facing = if ndot < 0.0 { 0.0 - ndot } else { 0.0 }
+                let push = depth * w * (0.35 + 0.65 * facing)
+                ox += dents[o + 3] * push
+                oy += dents[o + 4] * push
+                oz += dents[o + 5] * push
+                // slope of the dent, so the normal tilts into it
+                let g = depth * 4.0 * (1.0 - s2) / (r * r) * (0.35 + 0.65 * facing)
+                gx += ex * g
+                gy += ey * g
+                gz += ez * g
+                scuff += dents[o + 8] * w * (0.4 + 0.6 * facing)
+            }
+        }
+        let len = std.f64.sqrt(ox * ox + oy * oy + oz * oz)
+        if len > MAX_DEPTH { let f = MAX_DEPTH / len; ox = ox * f; oy = oy * f; oz = oz * f }
+        if len > 0.0001 { moved += 1 }
+        let qx = px + ox
+        let qy = py + oy
+        let qz = pz + oz
+        let tx = nx + gx
+        let ty = ny + gy
+        let tz = nz + gz
+        let tl = std.f64.sqrt(tx * tx + ty * ty + tz * tz)
+        let ux = if tl > 0.0 { tx / tl } else { nx }
+        let uy = if tl > 0.0 { ty / tl } else { ny }
+        let uz = if tl > 0.0 { tz / tl } else { nz }
+        // back into the mesh's coordinates
+        pos[j] = (xf[16] * qx + xf[20] * qy + xf[24] * qz + xf[28]).to_f32()
+        pos[j + 1] = (xf[17] * qx + xf[21] * qy + xf[25] * qz + xf[29]).to_f32()
+        pos[j + 2] = (xf[18] * qx + xf[22] * qy + xf[26] * qz + xf[30]).to_f32()
+        onrm[j] = (xf[16] * ux + xf[20] * uy + xf[24] * uz).to_f32()
+        onrm[j + 1] = (xf[17] * ux + xf[21] * uy + xf[25] * uz).to_f32()
+        onrm[j + 2] = (xf[18] * ux + xf[22] * uy + xf[26] * uz).to_f32()
+        // scuffed paint goes darker, with light scratch lines of bare primer running along the car
+        let sc = clampf(scuff, 0.0, 1.0)
+        let line = std.f64.sin(py * 90.0 + pz * 4.0)
+        let scratch = if line > 0.75 { (line - 0.75) * 4.0 } else { 0.0 }
+        let shade = 1.0 - 0.6 * sc + 1.2 * sc * scratch
+        col[j] = shade.to_f32()
+        col[j + 1] = shade.to_f32()
+        col[j + 2] = shade.to_f32()
+    }
+    moved
+}
+
+// Cutting the body into small triangles so it can dent. An edge is cut in half while it is
+// longer than max_edge, and that choice depends only on the edge itself, so two triangles that
+// share an edge always cut it the same way and no cracks open when the metal bends. A triangle
+// with one long edge becomes 2, with two long edges 3, with three 4, and the pieces are checked
+// again. Each point carries 8 numbers: position, normal, texture coordinate.
+
+fn vert(pos: [f32], nrm: [f32], uv: [f32], t: u64, v: u64) -> [f64; 8] {
+    let p = t * 9 + v * 3
+    let q = t * 6 + v * 2
+    [pos[p].to_f64(), pos[p + 1].to_f64(), pos[p + 2].to_f64(), nrm[p].to_f64(), nrm[p + 1].to_f64(), nrm[p + 2].to_f64(), uv[q].to_f64(), uv[q + 1].to_f64()]
+}
+
+fn mid(a: [f64; 8], b: [f64; 8]) -> [f64; 8] {
+    let m: [f64; 8] = [0.0; 8]
+    for i in 0..8 { m[i] = (a[i] + b[i]) * 0.5 }
+    m
+}
+
+fn long(a: [f64; 8], b: [f64; 8], max_edge: f64) -> bool {
+    let x = a[0] - b[0]
+    let y = a[1] - b[1]
+    let z = a[2] - b[2]
+    x * x + y * y + z * z > max_edge * max_edge
+}
+
+fn emit(a: [f64; 8], b: [f64; 8], c: [f64; 8], mut opos: [f32], mut onrm: [f32], mut ouv: [f32], w: u64) {
+    let vs: [[f64; 8]; 3] = [a, b, c]
+    for v in 0..3 {
+        let p = w * 9 + v * 3
+        let q = w * 6 + v * 2
+        for i in 0..3 { opos[p + i] = vs[v][i].to_f32(); onrm[p + i] = vs[v][3 + i].to_f32() }
+        ouv[q] = vs[v][6].to_f32()
+        ouv[q + 1] = vs[v][7].to_f32()
+    }
+}
+
+// Returns the next free triangle slot. With write false it only counts.
+fn refine(a: [f64; 8], b: [f64; 8], c: [f64; 8], max_edge: f64, depth: u64, write: bool, mut opos: [f32], mut onrm: [f32], mut ouv: [f32], w: u64) -> u64 {
+    let sab = depth > 0 && long(a, b, max_edge)
+    let sbc = depth > 0 && long(b, c, max_edge)
+    let sca = depth > 0 && long(c, a, max_edge)
+    let d = if depth > 0 { depth - 1 } else { 0 }
+    let ab = mid(a, b)
+    let bc = mid(b, c)
+    let ca = mid(c, a)
+    if sab && sbc && sca {
+        let w1 = refine(a, ab, ca, max_edge, d, write, mut opos, mut onrm, mut ouv, w)
+        let w2 = refine(ab, b, bc, max_edge, d, write, mut opos, mut onrm, mut ouv, w1)
+        let w3 = refine(ca, bc, c, max_edge, d, write, mut opos, mut onrm, mut ouv, w2)
+        return refine(ab, bc, ca, max_edge, d, write, mut opos, mut onrm, mut ouv, w3)
+    }
+    if sab && sbc {
+        let w1 = refine(ab, b, bc, max_edge, d, write, mut opos, mut onrm, mut ouv, w)
+        let w2 = refine(a, ab, bc, max_edge, d, write, mut opos, mut onrm, mut ouv, w1)
+        return refine(a, bc, c, max_edge, d, write, mut opos, mut onrm, mut ouv, w2)
+    }
+    if sbc && sca {
+        let w1 = refine(bc, c, ca, max_edge, d, write, mut opos, mut onrm, mut ouv, w)
+        let w2 = refine(a, b, bc, max_edge, d, write, mut opos, mut onrm, mut ouv, w1)
+        return refine(a, bc, ca, max_edge, d, write, mut opos, mut onrm, mut ouv, w2)
+    }
+    if sca && sab {
+        let w1 = refine(a, ab, ca, max_edge, d, write, mut opos, mut onrm, mut ouv, w)
+        let w2 = refine(ab, b, c, max_edge, d, write, mut opos, mut onrm, mut ouv, w1)
+        return refine(ab, c, ca, max_edge, d, write, mut opos, mut onrm, mut ouv, w2)
+    }
+    if sab {
+        let w1 = refine(a, ab, c, max_edge, d, write, mut opos, mut onrm, mut ouv, w)
+        return refine(ab, b, c, max_edge, d, write, mut opos, mut onrm, mut ouv, w1)
+    }
+    if sbc {
+        let w1 = refine(a, b, bc, max_edge, d, write, mut opos, mut onrm, mut ouv, w)
+        return refine(a, bc, c, max_edge, d, write, mut opos, mut onrm, mut ouv, w1)
+    }
+    if sca {
+        let w1 = refine(a, b, ca, max_edge, d, write, mut opos, mut onrm, mut ouv, w)
+        return refine(ca, b, c, max_edge, d, write, mut opos, mut onrm, mut ouv, w1)
+    }
+    if write { emit(a, b, c, mut opos, mut onrm, mut ouv, w) }
+    w + 1
+}
+
+pub const SPLIT_DEPTH: u64 = 6
+
+// Triangles after cutting a list of separate triangles (9 numbers each), without writing them.
+pub fn split_count(pos: [f32], nrm: [f32], uv: [f32], max_edge: f64) -> u64 {
+    let scratch: [f32; 0] = []
+    let s2: [f32; 0] = []
+    let s3: [f32; 0] = []
+    let w: u64 = 0
+    for t in 0..(pos.len() / 9) {
+        w = refine(vert(pos, nrm, uv, t, 0), vert(pos, nrm, uv, t, 1), vert(pos, nrm, uv, t, 2), max_edge, SPLIT_DEPTH, false, mut scratch, mut s2, mut s3, w)
+    }
+    w
+}
+
+// Cut them and write the pieces. Returns the number of triangles written.
+pub fn split(pos: [f32], nrm: [f32], uv: [f32], max_edge: f64, mut opos: [f32], mut onrm: [f32], mut ouv: [f32]) -> u64 {
+    let w: u64 = 0
+    for t in 0..(pos.len() / 9) {
+        w = refine(vert(pos, nrm, uv, t, 0), vert(pos, nrm, uv, t, 1), vert(pos, nrm, uv, t, 2), max_edge, SPLIT_DEPTH, true, mut opos, mut onrm, mut ouv, w)
+    }
+    w
+}
+
+// ---- exports for the game (WebAssembly). Slices arrive as pointer and length. ----
+
+@export("cd_dent")
+pub fn cd_dent(side: u32, along: f64, height: f64, speed: f64, bounds: [f64], mut out: [f64]) -> u32 {
+    dent_from_hit(side.to_u64(), along, height, speed, bounds, mut out)
+    0
+}
+
+@export("cd_add")
+pub fn cd_add(mut dents: [f64], n: u32, d: [f64]) -> u32 { add_dent(mut dents, n.to_u64(), d).to_u32() }
+
+@export("cd_cost")
+pub fn cd_cost(dents: [f64], n: u32) -> u32 { repair_cost(dents, n.to_u64()).to_u32() }
+
+@export("cd_deform")
+pub fn cd_deform(base: [f32], nrm: [f32], dents: [f64], n: u32, xf: [f64], mut pos: [f32], mut onrm: [f32], mut col: [f32]) -> u32 {
+    deform(base, nrm, dents, n.to_u64(), xf, mut pos, mut onrm, mut col).to_u32()
+}
+
+@export("cd_split_count")
+pub fn cd_split_count(pos: [f32], nrm: [f32], uv: [f32], max_edge: f64) -> u32 { split_count(pos, nrm, uv, max_edge).to_u32() }
+
+@export("cd_split")
+pub fn cd_split(pos: [f32], nrm: [f32], uv: [f32], max_edge: f64, mut opos: [f32], mut onrm: [f32], mut ouv: [f32]) -> u32 {
+    split(pos, nrm, uv, max_edge, mut opos, mut onrm, mut ouv).to_u32()
+}
+
+pub fn main() -> u8 { 0 }
+
+// ---- tests ----
+
+const BOX: [f64; 6] = [-1.0, 1.0, 0.24, 1.54, -2.9, 2.9]
+
+fn area(p: [f32], t: u64) -> f64 {
+    let j = t * 9
+    let ax = p[j + 3].to_f64() - p[j].to_f64()
+    let ay = p[j + 4].to_f64() - p[j + 1].to_f64()
+    let az = p[j + 5].to_f64() - p[j + 2].to_f64()
+    let bx = p[j + 6].to_f64() - p[j].to_f64()
+    let by = p[j + 7].to_f64() - p[j + 1].to_f64()
+    let bz = p[j + 8].to_f64() - p[j + 2].to_f64()
+    let cx = ay * bz - az * by
+    let cy = az * bx - ax * bz
+    let cz = ax * by - ay * bx
+    std.f64.sqrt(cx * cx + cy * cy + cz * cz) / 2.0
+}
+
+fn normal_z(p: [f32], t: u64) -> f64 {
+    let j = t * 9
+    let ax = p[j + 3].to_f64() - p[j].to_f64()
+    let ay = p[j + 4].to_f64() - p[j + 1].to_f64()
+    let bx = p[j + 6].to_f64() - p[j].to_f64()
+    let by = p[j + 7].to_f64() - p[j + 1].to_f64()
+    ax * by - ay * bx
+}
+
+const IDENT: [f64; 32] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+
+test "splitting keeps the area and the facing of every triangle" (seed: u64, mut random: std.Tape) {
+    let size = 0.1 + random.pick(300).to_f64() / 100.0
+    let tri: [f32; 9] = [0.0, 0.0, 0.0, size.to_f32(), 0.0, 0.0, 0.0, (size * 0.7).to_f32(), 0.0]
+    let nrm: [f32; 9] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+    let uv: [f32; 6] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+    let n = split_count(tri, nrm, uv, 0.2)
+    let op: [f32; 9000] = [0.0; 9000]
+    let on: [f32; 9000] = [0.0; 9000]
+    let ou: [f32; 6000] = [0.0; 6000]
+    assert n <= 1000
+    let w = split(tri, nrm, uv, 0.2, mut op, mut on, mut ou)
+    assert w == n
+    let total = 0.0
+    for t in 0..w { total += area(op, t); assert normal_z(op, t) > 0.0
+        for e in 0..3 {
+            let f = (e + 1) % 3
+            let x = op[t * 9 + e * 3].to_f64() - op[t * 9 + f * 3].to_f64()
+            let y = op[t * 9 + e * 3 + 1].to_f64() - op[t * 9 + f * 3 + 1].to_f64()
+            assert x * x + y * y <= 0.2 * 0.2 + 0.000001
+        } }
+    let want = area(tri, 0)
+    assert total > want * 0.999 && total < want * 1.001
+}
+
+test "no dents: nothing moves and the paint is clean" {
+    let base: [f32; 6] = [0.5, 1.0, -2.8, -0.9, 0.6, 1.0]
+    let nrm: [f32; 6] = [0.0, 0.0, -1.0, -1.0, 0.0, 0.0]
+    let pos: [f32; 6] = [0.0; 6]
+    let on: [f32; 6] = [0.0; 6]
+    let col: [f32; 6] = [0.0; 6]
+    let dents: [f64; 9] = [0.0; 9]
+    assert deform(base, nrm, dents, 0, IDENT, mut pos, mut on, mut col) == 0
+    for i in 0..6 { assert pos[i] == base[i]; assert on[i] == nrm[i]; assert col[i] == 1.0 }
+}
+
+test "a dent never moves a point more than the deepest dent, and never past its rim" (seed: u64, mut random: std.Tape) {
+    let dents: [f64; 108] = [0.0; 108]
+    let n: u64 = 0
+    let hits = 1 + random.pick(20)
+    for h in 0..hits {
+        let d: [f64; 9] = [0.0; 9]
+        let side = random.pick(4)
+        let along = random.pick(200).to_f64() / 100.0 - 1.0
+        let height = random.pick(100).to_f64() / 100.0
+        let speed = random.pick(60).to_f64()
+        dent_from_hit(side, along, height, speed, BOX, mut d)
+        n = add_dent(mut dents, n, d)
+        assert n <= MAX_DENTS
+    }
+    let base: [f32; 3] = [(random.pick(200).to_f64() / 100.0 - 1.0).to_f32(), (0.24 + random.pick(130).to_f64() / 100.0).to_f32(), (random.pick(580).to_f64() / 100.0 - 2.9).to_f32()]
+    let nrm: [f32; 3] = [0.0, 1.0, 0.0]
+    let pos: [f32; 3] = [0.0; 3]
+    let on: [f32; 3] = [0.0; 3]
+    let col: [f32; 3] = [0.0; 3]
+    let _m = deform(base, nrm, dents, n, IDENT, mut pos, mut on, mut col)
+    let mx = pos[0].to_f64() - base[0].to_f64()
+    let my = pos[1].to_f64() - base[1].to_f64()
+    let mz = pos[2].to_f64() - base[2].to_f64()
+    assert std.f64.sqrt(mx * mx + my * my + mz * mz) <= MAX_DEPTH + 0.00001
+    let inside = false
+    for k in 0..n {
+        let o = k * DENT
+        let ex = base[0].to_f64() - dents[o]
+        let ey = base[1].to_f64() - dents[o + 1]
+        let ez = base[2].to_f64() - dents[o + 2]
+        if ex * ex + ey * ey + ez * ez < dents[o + 7] * dents[o + 7] { inside = true }
+    }
+    if !inside { assert mx == 0.0 && my == 0.0 && mz == 0.0 && col[0] == 1.0 }
+    assert col[0] >= 0.39 && col[0] <= 1.61
+    let nl = on[0].to_f64() * on[0].to_f64() + on[1].to_f64() * on[1].to_f64() + on[2].to_f64() * on[2].to_f64()
+    assert nl > 0.999 && nl < 1.001
+}
+
+test "a harder hit never costs less to fix" (seed: u64, mut random: std.Tape) {
+    let side = random.pick(4)
+    let slow = random.pick(50).to_f64()
+    let fast = slow + random.pick(20).to_f64()
+    let a: [f64; 9] = [0.0; 9]
+    let b: [f64; 9] = [0.0; 9]
+    dent_from_hit(side, 0.0, 0.5, slow, BOX, mut a)
+    dent_from_hit(side, 0.0, 0.5, fast, BOX, mut b)
+    assert repair_cost(a, 1) <= repair_cost(b, 1)
+    assert repair_cost(a, 1) % 5 == 0 && repair_cost(a, 1) >= 5
+    assert repair_cost(a, 0) == 0
+}
+
+test "a front hit dents the front and pushes it back" {
+    let d: [f64; 9] = [0.0; 9]
+    dent_from_hit(0, 0.0, 0.5, 20.0, BOX, mut d)
+    assert d[2] < -2.5 && d[5] == 1.0 && d[6] > 0.05
+    let base: [f32; 3] = [0.0, d[1].to_f32(), -2.86]
+    let nrm: [f32; 3] = [0.0, 0.0, -1.0]
+    let pos: [f32; 3] = [0.0; 3]
+    let on: [f32; 3] = [0.0; 3]
+    let col: [f32; 3] = [0.0; 3]
+    assert deform(base, nrm, d, 1, IDENT, mut pos, mut on, mut col) == 1
+    assert pos[2].to_f64() > -2.86 + 0.04
+}
+
+
+// every point a triangle puts on the line x/sx + y/sy = 1 (the shared edge), as a count of hits
+fn on_edge(p: [f32], n: u64, sx: f64, sy: f64, x: f64, y: f64) -> bool {
+    for t in 0..n {
+        for v in 0..3 {
+            let px = p[t * 9 + v * 3].to_f64()
+            let py = p[t * 9 + v * 3 + 1].to_f64()
+            if px == x && py == y { return true }
+        }
+    }
+    false
+}
+
+test "two triangles sharing an edge cut it at the same points, so no cracks open" (seed: u64, mut random: std.Tape) {
+    let sx = 0.2 + random.pick(250).to_f64() / 100.0
+    let sy = 0.2 + random.pick(250).to_f64() / 100.0
+    let f = sx.to_f32()
+    let g = sy.to_f32()
+    // one triangle on each side of the edge from (sx,0) to (0,sy), wound the same way
+    let t1: [f32; 9] = [0.0, 0.0, 0.0, f, 0.0, 0.0, 0.0, g, 0.0]
+    let t2: [f32; 9] = [f, 0.0, 0.0, f, g, 0.0, 0.0, g, 0.0]
+    let nrm: [f32; 9] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+    let uv: [f32; 6] = [0.0; 6]
+    let p1: [f32; 9000] = [0.0; 9000]
+    let p2: [f32; 9000] = [0.0; 9000]
+    let n1s: [f32; 9000] = [0.0; 9000]
+    let n2s: [f32; 9000] = [0.0; 9000]
+    let u1: [f32; 6000] = [0.0; 6000]
+    let u2: [f32; 6000] = [0.0; 6000]
+    let n1 = split(t1, nrm, uv, 0.3, mut p1, mut n1s, mut u1)
+    let n2 = split(t2, nrm, uv, 0.3, mut p2, mut n2s, mut u2)
+    // every point of the first triangle that lies on the shared edge is also a point of the second
+    for t in 0..n1 {
+        for v in 0..3 {
+            let px = p1[t * 9 + v * 3].to_f64()
+            let py = p1[t * 9 + v * 3 + 1].to_f64()
+            let on_line = px / sx + py / sy
+            if on_line > 0.99999 && on_line < 1.00001 { assert on_edge(p2, n2, sx, sy, px, py) }
+        }
+    }
+}

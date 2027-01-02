@@ -1,0 +1,6 @@
+Package {
+    name: "damage"
+    version: "0.1.0"
+    entry: "damage.main"
+    ffi: Ffi { symbols: ["cd_*"] }
+}

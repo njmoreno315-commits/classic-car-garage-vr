@@ -35,6 +35,8 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [x] Horsepower on every car, and the HP that Desert Flames adds, in the garage, shop and race. 10 HP = 1 m/s of real top speed (v24). Each decal's effect now has a test
 - [x] Inside of the Arroyo Custom, part 1: the body is hollow where the driver sits, with the floor, seat and pedals lowered into it (v25). Before, the driver sat on top of a solid body and the dash and floor hump looked like big blocks
 - [x] In-world menus, step 1: paint, decals and repair at the workbench (Joey, Jan 1). Tap the spray gun, sticker sheet or wrench and its menu floats over the bench. In VR a "Workbench" sign near the start jumps you there. The old boards stay until step 2 (v35). Needs a headset test. The tools are simple shapes for ChatGPT to replace with Blender art
+- [x] Crash damage, step 1 (idea B22, Joey Jan 2): cones, rivals and the road edge dent and scuff the car you drive, the garage copy shows the same dents, and the workbench repair page fixes them for coins. Looks only: damage never changes how a car drives. The math is in the Blood language (`blood/damage/`), built to WebAssembly and embedded in `index.html` (v36). Needs a headset test
+- [ ] Crash damage, step 2: parts that bend or fall off (bumper, mirror, hubcap), and ChatGPT's scrape art
 - [ ] In-world menus, step 2: tap your car to sit in it, pick the race (track, rivals, race or drive test) on the in-car panel, then turn the key in the ignition to start. The old floating board goes away (Joey, Jan 1)
 - [ ] In-world menus, step 3: a short, over-the-top movie of your car heading to the track when you turn the key, skippable. In VR it plays on a giant screen while you sit still (Joey, Jan 1)
 - [ ] Later release: manual gearbox option (Joey, Dec 31: nice to have, not needed)
@@ -48,6 +50,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
 - [ ] Easier to read decal shop and wall panel
 - [ ] Store artwork: icon and cover image, original art only
+- [ ] Crash damage art (idea B22, step 2; handed from Claude to ChatGPT Jan 2): an original scratch texture for scuffed paint, and the parts that can bend or fall off (bumper, mirror, hubcap, antenna) as separate pieces on each car. Spec on [#10](https://github.com/njmoreno315-commits/classic-car-garage-vr/issues/10); step 1 is PR #57
 - [x] Clear side view while racing (Joey's v28 headset test, Jan 1): the 3D steer arrows were 0.8 m boxes at eye height either side of the road. Now small, beside the wheel. The drive car's glass is fainter and the Arroyo's side vent windows are gone (v30, `tests/drive-glass.cjs`)
 - [x] In-car control panel (Joey, Jan 1): every drive button is in one panel that folds to a small "☰ CONTROLS" tab beside the wheel. Open it to get ◀ ▶, 🔊, EXIT, MOVE (dash, left door, up high) and HIDE (v31). v32: see-through panel, labels fit and centred in their buttons
 - [ ] Steer only by grabbing and turning the wheel in VR (Joey, Jan 1: "eventually"). Grabbing already works; later, drop the ◀ ▶ buttons in VR once the wheel feels right in the headset
