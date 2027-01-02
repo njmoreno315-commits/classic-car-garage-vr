@@ -45,6 +45,7 @@ Money rules: chests are always free. Paid items show exactly what you get. Paid 
 - [ ] Garage look that is obvious at first glance: lighting, wall color, floor, signs
   - Graphics Pass A (Issue #33, PRs #35/#39): concrete, wall finish, shutter/window detail, steel ceiling structure and checkered steel platform. Merged v26; Claude reported 16 desktop tests passing at bfaaba4 and Joey confirmed headset testing ready for next update (Issue #10).
   - [x] P2 workshop geometry implementation (v27 branch): replace original box-built bench, chest, tools and hutch with original P1 model and overhead fixture; shared materials, offline inline geometry, existing bakeStatic. Local isolated geometry/syntax checks passed; full browser regressions, same-camera renderer counts and Quest test pending. Overall garage visual task remains open.
+  - [x] B02 workbench art v36 draft: original Blender spray gun, decal sheet and wrench replace only Claude's v35 art groups; local syntax/geometry checks pass. Full browser/headset QA and v35 merge/rebase pending. See `docs/workbench-v36/README.md`.
 - [ ] Race road scenery: finish line, crowd stands, desert town, sunset
 - [ ] Easier to read decal shop and wall panel
 - [ ] Store artwork: icon and cover image, original art only
