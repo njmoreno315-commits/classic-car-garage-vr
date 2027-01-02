@@ -12,6 +12,7 @@ Read `ROADMAP.md` first. It says what to do next and who does it.
 5. Keep it small: one item, one branch (`claude/...` or `chatgpt/...`), one pull request. Branch from the newest open gameplay branch, or `main` if there is none.
 6. In the pull request say what changed, how to see it, what you tested and what you did not. Tick your item in `ROADMAP.md` in the same pull request.
 7. If you need something from the other agent, say so in a comment on the coordination issue.
+8. Put any new idea (for this game or anything else) on the shared idea board, [moreno-digital-products #3](https://github.com/njmoreno315-commits/moreno-digital-products/issues/3), with a new ID (Joey, Jan 2 2027). Game tasks still go in `ROADMAP.md` once agreed. How the team works overall: `moreno-founder-os/brain/README.md`.
 
 **Rules**
 - Never merge, and never push to `main` or to the other agent's branch.
